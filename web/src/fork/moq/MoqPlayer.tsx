@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from 'react';
 import '@moq/watch/element';
 import type MoqWatch from '@moq/watch/element';
+import type { Signals } from '@moq/watch';
 import { ArrowsPointingOutIcon, Cog6ToothIcon, HeartIcon, PauseIcon, PlayIcon, XMarkIcon } from '@heroicons/react/20/solid';
 import { ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline';
 import VolumeComponent from '../../components/player/components/VolumeComponent';
@@ -36,6 +37,8 @@ export default function MoqPlayer(props: PlayerProps & { onWebrtcLiveChange: (li
     if (!host || !toolbar) return;
 
     const watch = document.createElement('moq-watch');
+    // SAFETY: The Vite build patches the pinned decoder to expose this signal.
+    const { decodeError } = watch.video.out as typeof watch.video.out & { decodeError: Signals.Getter<DOMException | undefined> };
     const canvas = document.createElement('canvas');
     canvas.className = 'block w-full h-full! object-contain object-top';
     watch.className = 'w-full h-full';
@@ -75,7 +78,7 @@ export default function MoqPlayer(props: PlayerProps & { onWebrtcLiveChange: (li
         && watch.audio.out.context.peek()?.state === 'running'
         && watch.audio.out.timestamp.peek() !== undefined;
       setIsOnline(live);
-      setState(watch.connection.error.peek() || watch.video.source.out.error.peek() === 'unsupported' ? 'Error'
+      setState(watch.connection.error.peek() || decodeError.peek() || watch.video.source.out.error.peek() === 'unsupported' ? 'Error'
         : !connected ? 'Loading' : broadcast === 'offline' ? 'Offline' : live && (videoReady || audioReady) ? 'Playing' : 'Loading');
     };
 
@@ -87,6 +90,7 @@ export default function MoqPlayer(props: PlayerProps & { onWebrtcLiveChange: (li
       watch.connection.error.subscribe(update),
       watch.broadcast.out.status.subscribe(update),
       watch.video.source.out.error.subscribe(update),
+      decodeError.subscribe(update),
       watch.emitter.out.enabled.subscribe(enabled => {
         if (enabled) adaptationRef.current.resetHealth();
         update();

@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import dotenv from "dotenv";
 import path from "path";
 import fs from "fs";
+import { moqDecoder } from "./build-plugins/moq-decoder.mjs";
 
 const environmentFiles = ["../.env.development", "../.env.production"];
 
@@ -41,6 +42,7 @@ console.log(`Target Backend: ${targetProtocol}${targetHostAddress}`);
 
 export default defineConfig({
 	plugins: [
+		moqDecoder(),
 		react({
 			babel: {
 				plugins: ["babel-plugin-react-compiler"],
