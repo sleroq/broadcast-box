@@ -1,6 +1,5 @@
-﻿import React from "react";
-import Button from "./Button";
-import ErrorMessagePanel from "./ErrorMessagePanel";
+import React from "react";
+import Modal from "./Modal";
 
 interface Props {
 	title: string;
@@ -17,52 +16,13 @@ interface Props {
 }
 
 export default function ModalMessageBox(props: Props) {
-	if (!props.isOpen) {
-		return <></>;
-	}
-
+	if (!props.isOpen) return null;
 	return (
-		<div className="flex justify-center items-center h-screen absolute z-10">
-			<div
-				className="fixed inset-0 bg-transparent flex items-center justify-center"
-				onClick={() => props.canCloseOnBackgroundClick && props.onDeny?.()}
-			>
-				<div
-					className="p-6 rounded-lg shadow-lg w-1/2 bg-gray-800"
-					onClick={(e) => e.stopPropagation()}
-				>
-					<h2 className="text-lg font-semibold">{props.title}</h2>
-					<p className="mb-2">{props.message}</p>
-
-					{ /*Error message*/}
-					{props.errorMessage != undefined && props.errorMessage !== "" && (
-						<ErrorMessagePanel
-							className="mb-4"
-							title={props.errorTitle ?? "Error"}
-							message={props.errorMessage}
-						/>
-					)}
-
-					{/*Buttons*/}
-					<div className="flex flex-row justify-items-stretch gap-4 ">
-						{props.onAccept !== null && (
-							<Button
-								color="Accept"
-								title="Accept"
-								onClick={() => props.onAccept?.()}
-							/>
-						)}
-
-							<Button
-								title="Close"
-								onClick={() => {
-									props.onDeny?.();
-								}}
-							/>
-
-					</div>
-				</div>
-			</div>
-		</div>
+		<Modal
+			{...props}
+			onDismiss={() => props.onDeny?.()}
+			onConfirm={props.onAccept}
+			confirmLabel={props.title}
+		/>
 	);
 }
