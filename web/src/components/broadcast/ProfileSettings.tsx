@@ -20,7 +20,7 @@ interface ProfileSettingsProps {
 export default function ProfileSettings(props: ProfileSettingsProps) {
   const { locale } = useContext(LocaleContext)
   const { stateHasChanged } = props
-  const streamKey = location.pathname.split('/').pop()
+  const streamKey = decodeURIComponent(location.pathname.split('/').pop() ?? '')
 
   const [profileType, setProfileType] = useState<"Public" | "Reserved">("Public")
   const [isPublic, setIsPublic] = useState<"Public" | "Private">("Public")

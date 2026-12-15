@@ -11,16 +11,13 @@ export default function StreamStatus(props: StreamStatusProps) {
   const { locale } = useContext(LocaleContext)
 
   return (
-    <Card
-      title="Stream status"
-      subTitle='Current stream status'
-    >
+    <Card>
       {/* Status bar */}
       <div className={"flex flex-row items-center gap-8"}>
         <div className='font-medium'>
           {locale.stream_status.message_current_viewers}
         </div>
-        <div className='flex flex-row items-center gap-1'>
+        <div className='flex items-center gap-1 tabular-nums'>
           <UsersIcon className={"size-4"} />
           {props.currentViewerCount}
         </div>

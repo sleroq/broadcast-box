@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { StatusContext, StatusResult } from "../../providers/StatusProvider";
-import Button from "../shared/Button";
+import { SignalIcon, PlayIcon } from "@heroicons/react/20/solid";
 import { LocaleContext } from '../../providers/LocaleProvider';
 
 interface StreamEntry {
@@ -35,49 +35,33 @@ const AvailableStreams = (props: AvailableStreamsProps) => {
         motd: resultEntry.motd
       })), [streamStatus])
 
-  const onWatchStreamClick = (key: string) => {
-    if (key !== '') {
-      navigate(`/${key}`);
-    }
-  }
-
-  if (streams === undefined) {
-    return <></>;
-  }
+  if (!streams) return null;
 
   return (
-    <div className="flex flex-col">
+    <div className="space-y-3">
       {props.showHeader !== false && (
-        <div>
-          <div className="font-light leading-tight text-4xl mb-2">{locale.available_streams.title}</div>
-          {streams.length !== 0 && <p>{locale.available_streams.stream_join_message}</p>}
-
-          <div className="m-2" />
-        </div>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <SignalIcon className="size-5 text-accent" />
+          {locale.available_streams.title}
+          <span className="text-sm font-normal text-muted tabular-nums">{streams.length}</span>
+        </h2>
       )}
-      {streams.length === 0 && <p className='flex justify-center mb-2 mt-2'>{locale.available_streams.no_streams_message}</p>}
-
-      <div className='flex flex-col gap-2'>
-        {streams.map((e, i) => (
-          <Button
-            title={e.streamKey}
-            subTitle={e.motd}
-            stretch
-            center
-            key={i + '_' + e.streamKey}
-            onClick={() => {
-              if (props.onClickOverride !== undefined) {
-                props.onClickOverride(e.streamKey)
-              } else {
-                onWatchStreamClick(e.streamKey)
-              }
-            }}
-          />
-        ))
-        }
-      </div>
+      {streams.length === 0 && <p className="text-sm text-muted">{locale.available_streams.no_streams_message}</p>}
+      {streams.map(({ streamKey, motd }) => (
+        <button
+          key={streamKey}
+          className="flex w-full items-center gap-3 rounded-xl bg-surface px-4 py-3 text-left hover:bg-input"
+          onClick={() => props.onClickOverride ? props.onClickOverride(streamKey) : navigate(`/${encodeURIComponent(streamKey)}`)}
+        >
+          <PlayIcon className="size-5 shrink-0 text-accent" />
+          <span className="min-w-0 font-semibold wrap-anywhere">
+            {streamKey}
+            {motd && <span className="block text-sm font-normal text-muted">{motd}</span>}
+          </span>
+        </button>
+      ))}
     </div>
-  )
-}
+  );
+};
 
-export default AvailableStreams
+export default AvailableStreams;
