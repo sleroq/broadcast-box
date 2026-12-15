@@ -234,6 +234,10 @@ const locale_da: localeInterface = {
 
   chat: {
     title: "Chat",
+    as_user: "Som",
+    choose_name: "Vælg et navn",
+    save_name: "Gem navn",
+    name_too_long: "Navnet er for langt",
     placeholder_input: "Skriv en besked",
     button_reaction_title: "Send reaktion",
     button_change_display_name_title: "Skift visningsnavn",
@@ -246,9 +250,8 @@ const locale_da: localeInterface = {
     error_failed_to_connect: "Kunne ikke forbinde til chat",
     error_not_connected: "Chat er ikke forbundet",
     error_failed_to_send: "Kunne ikke sende besked",
-    modal_display_name_title: "Visningsnavn",
-    modal_display_name_message: "Indstil dit visningsnavn til chat",
-    modal_display_name_placeholder: "Indtast visningsnavn",
+    display_name_title: "Visningsnavn",
+    display_name_placeholder: "Indtast visningsnavn",
   },
 }
 export default locale_da

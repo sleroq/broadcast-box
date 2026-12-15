@@ -6,7 +6,8 @@ import type { ReactionSender } from "./Player";
 import { useNavigate } from "react-router";
 import { CinemaModeContext } from "../../providers/CinemaModeProvider";
 import ModalTextInput from "../shared/ModalTextInput";
-import Button from "../shared/Button";
+import { PlusIcon } from '@heroicons/react/20/solid';
+import { normalizeStreamKey } from '../../fork/moq/config';
 import AvailableStreams from "../selection/AvailableStreams";
 import { LocaleContext } from "../../providers/LocaleProvider";
 import ChatPanel from "./components/ChatPanel";
@@ -21,22 +22,23 @@ const PlayerPage = () => {
   const navigate = useNavigate();
   const { width: playerGridWidth, containerRef: playerGridRef } = useContainerWidth();
   const { locale } = useContext(LocaleContext);
-  const { cinemaMode, toggleCinemaMode } = useContext(CinemaModeContext);
-  const [streamKeys, setStreamKeys] = useState<string[]>([window.location.pathname.substring(1)]);
+  const { cinemaMode } = useContext(CinemaModeContext);
+  const [streamKeys, setStreamKeys] = useState<string[]>([normalizeStreamKey(window.location.pathname.substring(1))]);
   const [isModalOpen, setIsModelOpen] = useState<boolean>(false);
   const [isChatOpen, setIsChatOpen] = useState<boolean>(() => localStorage.getItem("chat-open") !== "false");
   const [chatAdapters, setChatAdapters] = useState<Record<string, ChatAdapter | undefined>>({});
   const [reactionSenders, setReactionSenders] = useState<Record<string, ReactionSender | undefined>>({});
   const [streamStatuses, setStreamStatuses] = useState<Record<string, StreamStatus | undefined>>({});
   const [playerLayouts, setPlayerLayouts] = useState<Record<string, PlayerLayout | undefined>>({});
-  const [isDisplayNameModalOpen, setIsDisplayNameModalOpen] = useState<boolean>(false);
   const [chatDisplayName, setChatDisplayName] = useState<string>(() => localStorage.getItem("chatDisplayName") ?? "");
 
   useEffect(() => {
     localStorage.setItem("chat-open", String(isChatOpen));
   }, [isChatOpen]);
 
-  const addStream = (streamKey: string) => {
+  const addStream = (value: string) => {
+    const streamKey = value.trim().replace(/ /g, "_");
+    if (!streamKey) return;
     if (streamKeys.some((key: string) => key.toLowerCase() === streamKey.toLowerCase())) {
       return;
     }
@@ -100,6 +102,7 @@ const PlayerPage = () => {
 
   const removeStream = (streamKey: string) => {
     setStreamKeys((prev) => prev.filter((key) => key !== streamKey));
+    setStreamLayout(streamKey, undefined);
     setChatAdapters((current) => {
       const next = { ...current };
       delete next[streamKey];
@@ -118,32 +121,39 @@ const PlayerPage = () => {
   };
 
   const saveDisplayName = useCallback((value: string) => {
-    const trimmedValue = value.trim();
-    if (!trimmedValue) {
-      return;
-    }
-    setChatDisplayName(trimmedValue);
-    localStorage.setItem("chatDisplayName", trimmedValue);
-    setIsDisplayNameModalOpen(false);
+    setChatDisplayName(value);
+    localStorage.setItem("chatDisplayName", value);
   }, []);
 
   const isSingleStream = streamKeys.length === 1;
-  const playerGridColumns = isSingleStream ? 1 : 2;
+  const [viewportHeight, setViewportHeight] = useState(window.innerHeight);
+  useEffect(() => {
+    const resize = () => setViewportHeight(window.innerHeight);
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
+  const isMobilePlayer = playerGridWidth < 768;
+  const playerGridColumns = isSingleStream || isMobilePlayer ? 1 : 2;
   const playerGridGap = 8;
   const playerGridRowHeight = 16;
   const playerGridItemPixelWidth = (playerGridWidth - playerGridGap * (playerGridColumns - 1)) / playerGridColumns;
-  const isMobilePlayer = window.innerWidth < 768;
   const playerGridItemWidth = 12 / playerGridColumns;
   const isSingleStreamChatSidebar = isSingleStream && isChatOpen && playerGridItemPixelWidth >= 1024;
-  const chatSidebarWidth = cinemaMode ? 320 : 336;
-  const chatBelowHeight = isChatOpen && !isSingleStreamChatSidebar ? (isSingleStream ? 336 : 388) : 0;
+  const chatGap = cinemaMode ? 0 : 16;
+  const chatSidebarWidth = 320 + chatGap;
+  const chatBelowHeight = isChatOpen && !isSingleStreamChatSidebar ? (isSingleStream ? 320 : 384) + chatGap : 0;
   const playerWidth = Math.max(0, playerGridItemPixelWidth - (isSingleStreamChatSidebar ? chatSidebarWidth : 0));
-  const playerGridCardHeight = Math.ceil(Math.max(...streamKeys.map((key) => playerHeight(playerWidth, playerLayouts[key]))) + 24 + chatBelowHeight);
+  const heightLimit = Math.max(220, viewportHeight - (cinemaMode ? 0 : 104));
+  const mediaHeight = (key: string) => cinemaMode && isSingleStream && !chatBelowHeight ? heightLimit
+    : Math.min(heightLimit, Math.max(224, playerHeight(playerWidth, playerLayouts[key])));
+  const hasMotd = streamKeys.some(key => streamStatuses[key]?.isOnline && streamStatuses[key]?.motd);
+  const playerGridCardHeight = Math.ceil(Math.max(...streamKeys.map(mediaHeight)) + (hasMotd ? 24 : 0) + chatBelowHeight);
   const playerGridCardRows = Math.max(1, Math.ceil((playerGridCardHeight + playerGridGap) / (playerGridRowHeight + playerGridGap)));
   const chatPanelVariant = isSingleStreamChatSidebar ? "sidebar" : (isSingleStream ? "compact-below" : "below");
 
   return (
     <div>
+      <h1 className="sr-only">{streamKeys.join(", ")}</h1>
       {isModalOpen && (
         <ModalTextInput<string>
           title={locale.player_page.modal_add_stream_title}
@@ -161,49 +171,39 @@ const PlayerPage = () => {
         </ModalTextInput>
       )}
 
-      {isDisplayNameModalOpen && (
-        <ModalTextInput<string>
-          title={locale.chat.modal_display_name_title}
-          message={locale.chat.modal_display_name_message}
-          placeholder={locale.chat.modal_display_name_placeholder}
-          isOpen={isDisplayNameModalOpen}
-          canCloseOnBackgroundClick
-          onClose={() => setIsDisplayNameModalOpen(false)}
-          onAccept={saveDisplayName}
-        />
-      )}
-
-      <div className={`flex flex-col w-full items-center ${!cinemaMode && "mx-auto px-2 py-2 container"}`} >
+      <div className={`flex flex-col w-full items-center ${cinemaMode ? "" : "mx-auto max-w-[1400px] px-3 py-4 sm:px-8 sm:py-6"}`} >
         <div ref={playerGridRef} className="w-full">
           <ReactGridLayout
             dragConfig={{
-              enabled: !isMobilePlayer,
+              enabled: !isSingleStream && !isMobilePlayer,
               handle: ".player-drag-handle",
-              cancel: ".player-drag-cancel,button,input,select,textarea,a,[role='button']",
+              cancel: ".player-drag-cancel,button,input,textarea,a,[role='button']",
             }}
-            resizeConfig={{ enabled: !isMobilePlayer }}
+            resizeConfig={{ enabled: !isSingleStream && !isMobilePlayer }}
             layout={streamKeys.map((streamKey, index) => ({
               i: `${streamKey}_player_card`,
               x: (index % playerGridColumns) * playerGridItemWidth,
               y: Math.floor(index / playerGridColumns) * playerGridCardRows,
               w: playerGridItemWidth,
               h: playerGridCardRows,
+              minW: Math.min(12, Math.ceil(340 * 12 / playerGridWidth)),
             }))}
             width={playerGridWidth}
             gridConfig={{ cols: 12, rowHeight: playerGridRowHeight, margin: [playerGridGap, playerGridGap], containerPadding: [0, 0] }}
           >
-            {streamKeys.map((streamKey) => {
+            {streamKeys.map((streamKey, index) => {
               return (
                 <div key={`${streamKey}_player_card`} className="min-w-0 flex h-full flex-col gap-1 overflow-hidden">
                   <div
-                    className={isSingleStream ? "relative flex min-h-0 flex-1 flex-col gap-4 w-full" : "flex min-h-0 flex-1 flex-col gap-1"}
-                    style={playerLayouts[streamKey] ? { maxHeight: playerHeight(playerWidth, playerLayouts[streamKey]) + chatBelowHeight } : undefined}
+                    className={`relative flex min-h-0 flex-1 w-full ${isSingleStreamChatSidebar ? 'flex-row' : 'flex-col'}`}
+                    style={{ gap: chatGap, maxHeight: mediaHeight(streamKey) + chatBelowHeight }}
                   >
-                    <div className={isSingleStream ? `min-w-0 min-h-0 flex-1 transition-[margin] duration-200 ${isSingleStreamChatSidebar ? (cinemaMode ? "mr-80" : "mr-[21rem]") : ""}` : "min-w-0 min-h-0 flex-1"}>
+                    <div className="min-w-0 min-h-0 flex-1">
                       <Player
                         key={`${streamKey}_player`}
                         streamKey={streamKey}
                         cinemaMode={cinemaMode}
+                        startMuted={index > 0}
                         fillContainer
                         isChatOpen={isChatOpen}
                         onToggleChat={() => setIsChatOpen((prev) => !prev)}
@@ -222,14 +222,13 @@ const PlayerPage = () => {
                       adapter={chatAdapters[streamKey]}
                       displayName={chatDisplayName}
                       onReaction={reactionSenders[streamKey]}
-                      onChangeDisplayNameRequested={() => setIsDisplayNameModalOpen(true)}
+                      onDisplayNameChange={saveDisplayName}
                     />
                   </div>
 
                   <StreamMOTD
                     isOnline={streamStatuses[streamKey]?.isOnline ?? false}
                     motd={streamStatuses[streamKey]?.motd ?? ""}
-                    className={isSingleStream ? "px-1" : "px-4"}
                   />
                 </div>
               );
@@ -237,21 +236,10 @@ const PlayerPage = () => {
           </ReactGridLayout>
         </div>
 
-        {/*Footer menu*/}
-        <div className="mt-4 flex flex-row gap-2">
-          <Button
-            title={cinemaMode ? locale.player_page.cinema_mode_disable : locale.player_page.cinema_mode_enable}
-            onClick={toggleCinemaMode}
-            iconRight="CodeBracketSquare"
-          />
-
-          {/*Show modal to add stream keys with*/}
-          <Button
-            title={locale.player_page.modal_add_stream_title}
-            color="Accept"
-            onClick={() => setIsModelOpen((prev) => !prev)}
-            iconRight="SquaresPlus"
-          />
+        <div className="mt-3 flex flex-wrap justify-center gap-2 text-sm font-medium text-muted">
+          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-surface px-3 py-3 text-foreground hover:bg-input" onClick={() => setIsModelOpen(true)}>
+            <PlusIcon className="size-5 text-accent" />{locale.player_page.modal_add_stream_title}
+          </button>
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 
 export type ChatStatus = "connecting" | "connected" | "error" | "disconnected";
 
@@ -21,7 +21,7 @@ export interface ChatAdapter {
 
 const MAX_MESSAGES = 1000;
 
-const appendUniqueCapped = (current: Message[], message: Message): Message[] => {
+function appendUniqueCapped(current: Message[], message: Message): Message[] {
 	if (current.some((existing) => existing.id === message.id)) {
 		return current;
 	}
@@ -32,9 +32,9 @@ const appendUniqueCapped = (current: Message[], message: Message): Message[] => 
 	}
 
 	return next.slice(next.length - MAX_MESSAGES);
-};
+}
 
-export const useChatSession = (streamKey: string, adapter?: ChatAdapter, connectionErrorMessage?: string) => {
+export function useChatSession(streamKey: string, adapter?: ChatAdapter, connectionErrorMessage?: string) {
 	const [messages, setMessages] = useState<Message[]>([]);
 	const [status, setStatus] = useState<ChatStatus>(adapter ? "connecting" : "disconnected");
 	const [error, setError] = useState<string | null>(null);
@@ -42,20 +42,22 @@ export const useChatSession = (streamKey: string, adapter?: ChatAdapter, connect
 	const [session, setSession] = useState({ adapter, streamKey });
 	if (session.adapter !== adapter || session.streamKey !== streamKey) {
 		setSession({ adapter, streamKey });
-		setMessages([]);
+		if (session.streamKey !== streamKey) setMessages([]);
 		setError(null);
 		setStatus(adapter ? "connecting" : "disconnected");
 	}
+
+	// Language changes must not resubscribe to a channel that already sent chat.connected.
+	const connectionError = useEffectEvent(() => connectionErrorMessage ?? "Failed to connect chat");
 
 	useEffect(() => {
 		if (!adapter) {
 			return;
 		}
 
-		let unsubscribe = () => {};
 		let stopped = false;
 
-		unsubscribe = adapter.subscribe(
+		const unsubscribe = adapter.subscribe(
 			(message) => {
 				if (stopped) {
 					return;
@@ -81,7 +83,7 @@ export const useChatSession = (streamKey: string, adapter?: ChatAdapter, connect
 				const message =
 					connectError instanceof Error
 						? connectError.message
-						: connectionErrorMessage ?? "Failed to connect chat";
+						: connectionError();
 				setError(message);
 				setStatus("error");
 			}
@@ -91,7 +93,7 @@ export const useChatSession = (streamKey: string, adapter?: ChatAdapter, connect
 			stopped = true;
 			unsubscribe();
 		};
-	}, [adapter, streamKey, connectionErrorMessage]);
+	}, [adapter, streamKey]);
 
 	const sendMessage = useCallback(
 		async (text: string, displayName: string, notConnectedErrorMessage?: string) => {
@@ -106,4 +108,4 @@ export const useChatSession = (streamKey: string, adapter?: ChatAdapter, connect
 	);
 
 	return { messages, status, error, sendMessage };
-};
+}

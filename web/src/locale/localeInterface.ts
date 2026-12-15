@@ -240,6 +240,10 @@ export interface localeInterface {
 
   chat: {
     title: string,
+    as_user: string,
+    choose_name: string,
+    save_name: string,
+    name_too_long: string,
     placeholder_input: string,
     button_reaction_title: string,
     button_change_display_name_title: string,
@@ -252,8 +256,7 @@ export interface localeInterface {
     error_failed_to_connect: string,
     error_not_connected: string,
     error_failed_to_send: string,
-    modal_display_name_title: string,
-    modal_display_name_message: string,
-    modal_display_name_placeholder: string,
+    display_name_title: string,
+    display_name_placeholder: string,
   }
 }

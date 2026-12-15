@@ -234,6 +234,10 @@ const locale_uk: localeInterface = {
 
   chat: {
     title: "Чат",
+    as_user: "Від імені",
+    choose_name: "Виберіть ім’я",
+    save_name: "Зберегти ім’я",
+    name_too_long: "Задовге ім’я",
     placeholder_input: "Напишіть повідомлення",
     button_reaction_title: "Надіслати реакцію",
     button_change_display_name_title: "Змінити ім’я в чаті",
@@ -246,9 +250,8 @@ const locale_uk: localeInterface = {
     error_failed_to_connect: "Не вдалося підключитися до чату",
     error_not_connected: "Немає підключення до чату",
     error_failed_to_send: "Не вдалося надіслати повідомлення",
-    modal_display_name_title: "Ім’я в чаті",
-    modal_display_name_message: "Виберіть ім’я для чату",
-    modal_display_name_placeholder: "Введіть ім’я",
+    display_name_title: "Ім’я в чаті",
+    display_name_placeholder: "Введіть ім’я",
   },
 }
 export default locale_uk

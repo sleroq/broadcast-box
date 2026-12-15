@@ -234,6 +234,10 @@ const locale_en: localeInterface = {
 
   chat: {
     title: "Chat",
+    as_user: "As",
+    choose_name: "Choose a name",
+    save_name: "Save name",
+    name_too_long: "Name is too long",
     placeholder_input: "Write a message",
     button_reaction_title: "Send reaction",
     button_change_display_name_title: "Change display name",
@@ -246,9 +250,8 @@ const locale_en: localeInterface = {
     error_failed_to_connect: "Failed to connect chat",
     error_not_connected: "Chat is not connected",
     error_failed_to_send: "Failed to send message",
-    modal_display_name_title: "Display name",
-    modal_display_name_message: "Set your display name for chat",
-    modal_display_name_placeholder: "Enter display name",
+    display_name_title: "Display name",
+    display_name_placeholder: "Enter display name",
   },
 }
 export default locale_en

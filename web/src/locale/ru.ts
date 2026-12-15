@@ -234,6 +234,10 @@ const locale_ru: localeInterface = {
 
   chat: {
     title: "Чат",
+    as_user: "От имени",
+    choose_name: "Выберите имя",
+    save_name: "Сохранить имя",
+    name_too_long: "Слишком длинное имя",
     placeholder_input: "Напишите сообщение",
     button_reaction_title: "Отправить реакцию",
     button_change_display_name_title: "Изменить имя в чате",
@@ -246,9 +250,8 @@ const locale_ru: localeInterface = {
     error_failed_to_connect: "Не удалось подключиться к чату",
     error_not_connected: "Нет подключения к чату",
     error_failed_to_send: "Не удалось отправить сообщение",
-    modal_display_name_title: "Имя в чате",
-    modal_display_name_message: "Выберите имя для чата",
-    modal_display_name_placeholder: "Введите имя",
+    display_name_title: "Имя в чате",
+    display_name_placeholder: "Введите имя",
   },
 }
 export default locale_ru
