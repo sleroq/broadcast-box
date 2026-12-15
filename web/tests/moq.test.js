@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { normalizeStreamKey } from '../src/fork/moq/config.ts';
 import { readPreference, savePreference } from '../src/fork/moq/preference.ts';
 import { playerHeight } from '../src/fork/moq/layout.ts';
-import { Adaptation } from '../src/fork/moq/playback.ts';
+import { Adaptation, PlaybackHealth } from '../src/fork/moq/playback.ts';
 import { selectLiveProtocol } from '../src/fork/moq/selection.ts';
 
 test('follow the sole live protocol in either report order, ignoring stale player events', () => {
@@ -19,6 +19,23 @@ test('follow the sole live protocol in either report order, ignoring stale playe
   const offline = selectLiveProtocol(switched, { type: 'active', protocol: 'moq', live: false });
   assert.equal(offline.protocol, 'moq');
   assert.deepEqual(selectLiveProtocol(offline, { type: 'other', protocol: 'moq', live: true }), initial);
+});
+
+test('a stuck relay yields to a live fallback and media stalls reset only after a sustained gap', () => {
+  const health = new PlaybackHealth();
+  assert.equal(health.sample(0, false, false, true).timedOut, false);
+  assert.equal(health.sample(5000, false, false, true).timedOut, true);
+  assert.equal(health.sample(6000, true, true, false).timedOut, false);
+  assert.equal(health.sample(7200, true, true, false).buffering, true);
+  assert.equal(health.sample(14000, false, true, false).reset, false); // paused or hidden
+  assert.equal(health.sample(15000, true, true, false).reset, false);
+  assert.equal(health.sample(23000, true, true, false).reset, true);
+  assert.equal(health.sample(23250, true, true, false).reset, false);
+  assert.equal(health.sample(24000, true, false, false).buffering, false);
+  assert.equal(health.sample(25000, true, true, false).reconnect, false);
+  assert.equal(health.sample(33000, true, true, false).reset, true);
+  assert.equal(health.sample(41000, true, true, false).reconnect, true);
+  assert.equal(health.sample(41250, true, true, false).reconnect, false);
 });
 
 test('custom latency remains fixed and bounded while named profiles retain defaults', () => {
@@ -44,11 +61,14 @@ test('stream preferences persist independently using normalized keys', () => {
   } });
   const main = normalizeStreamKey('ma%69n');
   const other = normalizeStreamKey('other%20stream');
+  assert.equal(readPreference(main, 'moq'), 'moq');
+  assert.equal(normalizeStreamKey('100%'), '100%');
   savePreference(main, 'moq');
   assert.equal(readPreference('main'), 'moq');
   assert.equal(readPreference(other), 'webrtc');
   savePreference(other, 'moq');
   savePreference(main, 'webrtc');
+  assert.equal(readPreference(main, 'moq'), 'webrtc');
   assert.equal(readPreference(other), 'moq');
   assert.equal(main, 'main');
   assert.equal(normalizeStreamKey('other.hang'), 'other.hang');

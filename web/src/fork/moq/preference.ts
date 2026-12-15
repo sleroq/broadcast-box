@@ -1,11 +1,12 @@
 export type Protocol = 'webrtc' | 'moq';
 function storageKey(key: string) { return `broadcast-box.protocol.${key}`; }
 
-export function readPreference(key: string): Protocol {
+export function readPreference(key: string, fallback: Protocol = 'webrtc'): Protocol {
   try {
-    return localStorage.getItem(storageKey(key)) === 'moq' ? 'moq' : 'webrtc';
+    const stored = localStorage.getItem(storageKey(key));
+    return stored === 'moq' || stored === 'webrtc' ? stored : fallback;
   } catch {
-    return 'webrtc';
+    return fallback;
   }
 }
 
