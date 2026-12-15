@@ -15,8 +15,8 @@ import type { PlayerLayout } from './layout';
 
 type State = 'Loading' | 'Playing' | 'Offline' | 'Error';
 
-export default function MoqPlayer(props: PlayerProps & { onWebrtcLiveChange: (live: boolean) => void; onFullscreen: () => void; onLayoutChange: (layout: PlayerLayout | undefined) => void }) {
-  const { streamKey, onStreamStatusChange, onWebrtcLiveChange, onLayoutChange } = props;
+export default function MoqPlayer(props: PlayerProps & { onLiveChange: (live: boolean | undefined) => void; onWebrtcLiveChange: (live: boolean) => void; onFullscreen: () => void; onLayoutChange: (layout: PlayerLayout | undefined) => void }) {
+  const { streamKey, onStreamStatusChange, onLiveChange, onWebrtcLiveChange, onLayoutChange } = props;
   const { videoRef, status, reactions, removeReaction } = useSocialSession(props, onWebrtcLiveChange);
   const hostRef = useRef<HTMLDivElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -82,13 +82,27 @@ export default function MoqPlayer(props: PlayerProps & { onWebrtcLiveChange: (li
         : !connected ? 'Loading' : broadcast === 'offline' ? 'Offline' : live && (videoReady || audioReady) ? 'Playing' : 'Loading');
     };
 
+    // MoQ starts at 'offline' even before the relay sends its announcements.
+    let offlineTimer: number | undefined;
+    const updateBroadcast = () => {
+      window.clearTimeout(offlineTimer);
+      const broadcast = watch.broadcast.out.status.peek();
+      if (watch.connection.error.peek()) onLiveChange(false);
+      else if (watch.connection.status.peek() !== 'connected' || broadcast === 'loading') onLiveChange(undefined);
+      else if (broadcast === 'live') onLiveChange(true);
+      else {
+        onLiveChange(undefined);
+        offlineTimer = window.setTimeout(() => onLiveChange(false), 1000);
+      }
+      update();
+    };
     const dispose = [
       watch.connection.status.subscribe(connectionStatus => {
         if (connectionStatus !== 'connected') adaptationRef.current.resetHealth();
-        update();
+        updateBroadcast();
       }),
-      watch.connection.error.subscribe(update),
-      watch.broadcast.out.status.subscribe(update),
+      watch.connection.error.subscribe(updateBroadcast),
+      watch.broadcast.out.status.subscribe(updateBroadcast),
       watch.video.source.out.error.subscribe(update),
       decodeError.subscribe(update),
       watch.emitter.out.enabled.subscribe(enabled => {
@@ -109,7 +123,7 @@ export default function MoqPlayer(props: PlayerProps & { onWebrtcLiveChange: (li
     setMuted(watch.controls.muted.peek());
     setVolume(Math.round(watch.controls.volume.peek() * 100));
     setPaused(watch.controls.paused.peek());
-    update();
+    updateBroadcast();
 
     const timer = window.setInterval(() => {
       const videoActive = watch.renderer.out.visible.peek() && !!watch.video.source.out.config.peek();
@@ -121,6 +135,7 @@ export default function MoqPlayer(props: PlayerProps & { onWebrtcLiveChange: (li
 
     return () => {
       clearInterval(timer);
+      window.clearTimeout(offlineTimer);
       toolbarObserver.disconnect();
       dispose.forEach(unsubscribe => unsubscribe());
       settingsRef.current = null;
@@ -129,7 +144,7 @@ export default function MoqPlayer(props: PlayerProps & { onWebrtcLiveChange: (li
       watch.signals.close();
       onLayoutChange(undefined);
     };
-  }, [streamKey, onLayoutChange]);
+  }, [streamKey, onLayoutChange, onLiveChange]);
 
   useEffect(() => {
     onStreamStatusChange?.(streamKey, { ...status, streamKey, isOnline });

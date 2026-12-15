@@ -4,6 +4,22 @@ import { normalizeStreamKey } from '../src/fork/moq/config.ts';
 import { readPreference, savePreference } from '../src/fork/moq/preference.ts';
 import { playerHeight } from '../src/fork/moq/layout.ts';
 import { Adaptation } from '../src/fork/moq/playback.ts';
+import { selectLiveProtocol } from '../src/fork/moq/selection.ts';
+
+test('follow the sole live protocol in either report order, ignoring stale player events', () => {
+  const initial = { protocol: 'webrtc' };
+  const probe = { type: 'other', protocol: 'webrtc', live: true };
+  const ready = selectLiveProtocol(initial, probe);
+  assert.equal(ready.protocol, 'webrtc'); // Still waiting for WebRTC status.
+  const both = selectLiveProtocol(ready, { type: 'active', protocol: 'webrtc', live: true });
+  assert.equal(both.protocol, 'webrtc');
+  const switched = selectLiveProtocol(both, { type: 'active', protocol: 'webrtc', live: false });
+  assert.deepEqual(switched, { protocol: 'moq' });
+  assert.equal(selectLiveProtocol(switched, probe), switched);
+  const offline = selectLiveProtocol(switched, { type: 'active', protocol: 'moq', live: false });
+  assert.equal(offline.protocol, 'moq');
+  assert.deepEqual(selectLiveProtocol(offline, { type: 'other', protocol: 'moq', live: true }), initial);
+});
 
 test('custom latency remains fixed and bounded while named profiles retain defaults', () => {
   assert.deepEqual(['auto', 'low', 'balanced', 'resilient', 'custom'].map(profile => new Adaptation(profile).delay), [500, 250, 750, 1500, 500]);

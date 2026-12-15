@@ -1,13 +1,14 @@
-import { useCallback, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useReducer, useRef, type ComponentProps } from 'react';
 import { ArrowsRightLeftIcon } from '@heroicons/react/24/outline';
 import Player from '../../components/player/Player';
 import { normalizeStreamKey } from './config';
-import { readPreference, savePreference, type Protocol } from './preference';
+import { readPreference, savePreference } from './preference';
+import { otherProtocol, selectLiveProtocol, type Selection } from './selection';
 import { useMoqProbe } from './useMoqProbe';
 import MoqPlayer from './MoqPlayer';
 import type { PlayerLayout } from './layout';
 
-export type PlayerProps = ComponentProps<typeof Player>;
+export type PlayerProps = Omit<ComponentProps<typeof Player>, 'onLiveChange'>;
 
 type ProtocolPlayerProps = PlayerProps & { onLayoutChange?: (streamKey: string, layout: PlayerLayout | undefined) => void };
 
@@ -21,23 +22,21 @@ function StreamPlayer({ normalizedKey, onLayoutChange, ...props }: ProtocolPlaye
     onLayoutChange?.(props.streamKey, layout);
   }, [onLayoutChange, props.streamKey]);
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const [protocol, setProtocol] = useState<Protocol>(() => readPreference(normalizedKey));
-  const [webrtcLive, setWebrtcLive] = useState(false);
-  const moqLive = useMoqProbe(normalizedKey, protocol === 'webrtc');
-  const otherLive = protocol === 'webrtc' ? moqLive : webrtcLive;
+  const [{ protocol, otherLive }, dispatch] = useReducer(selectLiveProtocol, normalizedKey, (key): Selection => ({ protocol: readPreference(key) }));
+  const reportActiveLive = useCallback((live: boolean | undefined) => dispatch({ type: 'active', protocol, live }), [protocol]);
+  const reportOtherLive = useCallback((live: boolean) => dispatch({ type: 'other', protocol, live }), [protocol]);
+  useMoqProbe(normalizedKey, protocol === 'webrtc', reportOtherLive);
   const switchLabel = `Switch to ${protocol === 'webrtc' ? 'MoQ' : 'WebRTC'}${otherLive ? ' (live)' : ''}`;
   const switchProtocol = () => {
-    const next = protocol === 'webrtc' ? 'moq' : 'webrtc';
-    if (next === 'webrtc') reportLayout(undefined);
+    const next = otherProtocol(protocol);
     savePreference(normalizedKey, next);
-    setProtocol(next);
-    setWebrtcLive(false);
+    dispatch({ type: 'select', protocol: next });
   };
   function enterFullscreen() {
     void wrapperRef.current?.requestFullscreen();
   }
   return <div ref={wrapperRef} className={`relative w-full ${props.fillContainer ? 'h-full' : ''}`}>
-    {protocol === 'webrtc' ? <Player {...props} /> : <MoqPlayer {...props} streamKey={normalizedKey} onWebrtcLiveChange={setWebrtcLive} onFullscreen={enterFullscreen} onLayoutChange={reportLayout} />}
+    {protocol === 'webrtc' ? <Player {...props} onLiveChange={reportActiveLive} /> : <MoqPlayer {...props} streamKey={normalizedKey} onLiveChange={reportActiveLive} onWebrtcLiveChange={reportOtherLive} onFullscreen={enterFullscreen} onLayoutChange={reportLayout} />}
     <button
       type="button"
       aria-label={switchLabel}

@@ -37,7 +37,7 @@ export function useSocialSession(props: PlayerProps, onWebrtcLiveChange: (live: 
         else {
           connection = next;
           next.addEventListener('connectionstatechange', () => {
-            if (next.connectionState === 'failed' || next.connectionState === 'closed' || next.connectionState === 'disconnected') onWebrtcLiveChange(false);
+            if (!disposed && (next.connectionState === 'failed' || next.connectionState === 'closed' || next.connectionState === 'disconnected')) onWebrtcLiveChange(false);
           });
         }
       }).catch(error => { if (!controller.signal.aborted) console.log('SocialPeerConnection.Error', error); });

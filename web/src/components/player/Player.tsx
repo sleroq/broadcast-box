@@ -21,6 +21,7 @@ interface PlayerProps {
 	onChatAdapterChange?(streamKey: string, adapter: ChatAdapter | undefined): void;
 	onReactionSenderChange?(streamKey: string, sender: ReactionSender | undefined): void;
 	onStreamStatusChange?(streamKey: string, status: StreamStatus): void;
+	onLiveChange?(live: boolean): void;
 	onCloseStream?(): void;
 }
 
@@ -41,6 +42,7 @@ const Player = (props: PlayerProps) => {
 		onChatAdapterChange,
 		onReactionSenderChange,
 		onStreamStatusChange,
+		onLiveChange,
 		onCloseStream,
 	} = props
 	const streamKey = decodeURIComponent(props.streamKey).replace(/ /g, '_')
@@ -92,6 +94,7 @@ const Player = (props: PlayerProps) => {
 		onLayerStatus: (status) => setCurrentLayersStatus(status),
 		onStreamStatus: (status) => {
 			setCurrentStreamStatus(status)
+			onLiveChange?.(status.isOnline)
 			onStreamStatusChange?.(streamKey, status)
 
 			if (!status.isOnline) {
@@ -111,7 +114,7 @@ const Player = (props: PlayerProps) => {
 		onDataChannelsChange: (channels, active) => {
 			setDataChannels((current) => active ? channels : current === channels ? undefined : current)
 		},
-	}), [onStreamStatusChange, streamKey])
+	}), [onLiveChange, onStreamStatusChange, streamKey])
 
 	const addReactionAnimation = useCallback(() => {
 		const id = reactionAnimationIdRef.current + 1;
@@ -194,42 +197,37 @@ const Player = (props: PlayerProps) => {
 		player?.addEventListener('mouseenter', handleMouseEnter)
 		player?.addEventListener('mouseleave', handleMouseLeave)
 
-		let currentPeerConnection: RTCPeerConnection | null = null
-		let disposed = false
-		const beforeUnloadHandler = () => currentPeerConnection?.close()
+		const controller = new AbortController()
+		const beforeUnloadHandler = () => controller.abort()
 		window.addEventListener("beforeunload", beforeUnloadHandler)
 
 		const setupPeerConnection = () => {
 			const setupProps: SetupPeerConnectionProps = {
 				...peerConnectionConfig,
+				signal: controller.signal,
 				onStreamRestart: setupPeerConnection,
 			}
 
-			PeerConnectionSetup(setupProps)
-				.then((peerConnection) => {
-					if (disposed) {
-						peerConnection.close()
-						return
-					}
-					currentPeerConnection = peerConnection
-				})
-				.catch((err) => console.log("PeerConnectionConfig.Error", err))
+			void PeerConnectionSetup(setupProps).catch((err) => {
+				if (controller.signal.aborted) return
+				onLiveChange?.(false)
+				console.log("PeerConnectionConfig.Error", err)
+			})
 		}
 
 		setupPeerConnection()
 
 		return () => {
-			disposed = true
+			controller.abort()
 			player?.removeEventListener('mouseup', handleMouseUp)
 			player?.removeEventListener('mouseenter', handleMouseEnter)
 			player?.removeEventListener('mouseleave', handleMouseLeave)
 			player?.removeEventListener('mousemove', handleMouseMove)
 
 			window.removeEventListener("beforeunload", beforeUnloadHandler)
-			currentPeerConnection?.close()
 			clearTimeout(videoOverlayVisibleTimeoutRef.current)
 		}
-	}, [peerConnectionConfig, resetTimer, streamVideoPlayerId])
+	}, [onLiveChange, peerConnectionConfig, resetTimer, streamVideoPlayerId])
 
 	useEffect(() => {
 		const adapter = dataChannels?.chatAdapter;
