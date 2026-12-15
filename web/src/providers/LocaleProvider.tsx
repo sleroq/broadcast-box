@@ -1,69 +1,49 @@
-﻿import React, { useMemo, useState } from "react";
-import { localeInterface } from "../locale/localeInterface";
-import locale_en from "../locale/en";
-import locale_da from "../locale/da";
+import { createContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import type { localeInterface } from '../locale/localeInterface';
+import { browserLanguage, languagePreference, type LanguagePreference } from '../locale/preference';
+import en from '../locale/en';
+import da from '../locale/da';
+import uk from '../locale/uk';
+import ru from '../locale/ru';
 
-interface LocaleProviderProps {
-	children: React.ReactNode;
-}
+const translations = { en, da, uk, ru };
 
 interface LocaleProviderContextProps {
-	locale: localeInterface
-
-	setLocale: (locale: LocaleType) => void
+  locale: localeInterface;
+  preference: LanguagePreference;
+  setLocale(value: string): void;
 }
 
-export const LocaleContext = React.createContext<LocaleProviderContextProps>({
-	locale: locale_en,
-	setLocale: () => { }
+export const LocaleContext = createContext<LocaleProviderContextProps>({
+  locale: en,
+  preference: 'system',
+  setLocale: () => {},
 });
 
-export function LocaleProvider(props: LocaleProviderProps) {
-	const initialLocale = localStorage.getItem("locale")
-	const [currentLocale, setCurrentLocale] = useState<localeInterface>(getLocaleInterfaceByLocale(initialLocale ?? "en"))
-
-	const state = useMemo<LocaleProviderContextProps>(() => ({
-		locale: currentLocale,
-
-		setLocale: (locale: LocaleType) => {
-			localStorage.setItem("locale", locale.locale)
-			setCurrentLocale(getLocaleInterfaceByLocale(locale.locale))
-		}
-	}), [currentLocale]);
-
-
-	return (
-		<LocaleContext.Provider value={state}>
-			{props.children}
-		</LocaleContext.Provider>
-	);
+function subscribeToLanguage(change: () => void) {
+  window.addEventListener('languagechange', change);
+  return () => window.removeEventListener('languagechange', change);
 }
 
-export type LocaleType = {
-	locale: string,
-	name: string
+function getBrowserLanguage() {
+  return browserLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
 }
 
-export const LocaleTypes: LocaleType[] = [
-	{
-		locale: "en",
-		name: "English"
-	},
-	{
-		locale: "dk",
-		name: "Dansk"
-	},
-]
+export function LocaleProvider({ children }: { children: ReactNode }) {
+  const [preference, setPreference] = useState(() => languagePreference(localStorage.getItem('locale')));
+  const browser = useSyncExternalStore(subscribeToLanguage, getBrowserLanguage);
+  const locale = translations[preference === 'system' ? browser : preference];
 
-const getLocaleInterfaceByLocale = (locale: string) => {
-	switch (locale) {
-		case "en":
-			return locale_en
+  useEffect(() => {
+    if (preference === 'system') localStorage.removeItem('locale');
+    else localStorage.setItem('locale', preference);
+  }, [preference]);
 
-		case "dk":
-			return locale_da
+  const state = useMemo(() => ({
+    locale,
+    preference,
+    setLocale: (value: string) => setPreference(languagePreference(value)),
+  }), [locale, preference]);
 
-		default:
-			return locale_en
-	}
+  return <LocaleContext.Provider value={state}>{children}</LocaleContext.Provider>;
 }

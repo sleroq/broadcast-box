@@ -1,34 +1,65 @@
 @import 'tailwindcss';
 
-@layer base {
-	body {
-		margin: 0;
-		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu',
-			'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-		-webkit-font-smoothing: antialiased;
-		-moz-osx-font-smoothing: grayscale;
-	}
-
-	code {
-		font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
-	}
+@theme static {
+	--color-background: light-dark(#f4f5f8, #121214);
+	--color-surface: light-dark(#ffffff, #1e1e21);
+	--color-input: light-dark(#eceef3, #303035);
+	--color-foreground: light-dark(#191921, #fafafa);
+	--color-muted: light-dark(#585865, #b8b8c2);
+	--color-brand: light-dark(#c11957, #ff568d);
+	--color-brand-hover: light-dark(#a6124a, #ff78a5);
+	--color-on-brand: light-dark(#ffffff, #210913);
+	--color-accent: light-dark(#b1124c, #ff85ae);
 }
 
-/*
-  The default border color has changed to `currentColor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
-
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
-*/
 @layer base {
-	*,
-	::after,
-	::before,
-	::backdrop,
-	::file-selector-button {
-		border-color: var(--color-gray-200, currentColor);
+	:root {
+		color-scheme: dark;
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+		text-underline-position: from-font;
+		scroll-padding-top: 56px;
+	}
+
+	:root[data-theme='light'] { color-scheme: light; }
+	:root[data-theme='system'] { color-scheme: light dark; }
+
+	:root[data-theme='ocean'] {
+		--color-background: #0f172a;
+		--color-surface: #1e293b;
+		--color-input: #334155;
+		--color-foreground: #f8fafc;
+		--color-muted: #becde0;
+		--color-brand: #38bdf8;
+		--color-brand-hover: #7dd3fc;
+		--color-on-brand: #071726;
+		--color-accent: #7dd3fc;
+	}
+
+	:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+	button:enabled { cursor: pointer; }
+	button:disabled { cursor: not-allowed; }
+	h1, h2, h3 { text-wrap: balance; }
+	table { font-variant-numeric: tabular-nums; }
+}
+
+@layer components {
+	.field {
+		@apply w-full rounded-xl bg-input px-4 py-3 text-foreground placeholder:text-muted;
+	}
+	.chat-composer input:focus {
+		@apply caret-brand outline-hidden;
+	}
+	.chat-composer input:focus::placeholder { opacity: 0; }
+	.chat-composer div:has(> input:focus) {
+		background-color: color-mix(in srgb, var(--color-input), var(--color-foreground) 7%);
+	}
+	.action {
+		@apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 font-semibold text-on-brand enabled:hover:bg-brand-hover disabled:opacity-50;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.action { transition: scale 200ms ease-out; }
+		.action:enabled:active { scale: .98; }
 	}
 }
 

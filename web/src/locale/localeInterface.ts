@@ -1,8 +1,31 @@
-export type localeTypes = "en" | "da"
+export type localeTypes = "en" | "da" | "uk" | "ru"
 
 export interface localeInterface {
   locale: localeTypes,
+  navigation: {
+    skip: string,
+    language: string,
+    theme: string,
+    browser_language: string,
+    themes: {
+      dark: string,
+      light: string,
+      system: string,
+      ocean: string,
+    },
+    close: string,
+  },
   frontpage: {
+    obs: {
+      title: string,
+      service: string,
+      server: string,
+      token: string,
+      copy: string,
+      copied: string,
+    },
+    publish_subtitle: string,
+    publish_title: string,
     welcome: string,
     welcome_subtitle: string,
 
@@ -24,6 +47,8 @@ export interface localeInterface {
   },
 
   statistics: {
+    start: string,
+    runtime: string,
     title: string,
     no_statistics_available: string,
     no_sessions: string,
@@ -82,6 +107,29 @@ export interface localeInterface {
     cinema_mode_disable: string,
   },
   player: {
+    play: string,
+    pause: string,
+    mute: string,
+    unmute: string,
+    volume: string,
+    retry: string,
+    go_live: string,
+    chat: string,
+    close: string,
+    fullscreen: string,
+    exit_fullscreen: string,
+    switch_to: string,
+    settings: string,
+    auto: string,
+    audio_layer: string,
+    video_layer: string,
+    ms: string,
+    fixed_delay: string,
+    delay: string,
+    reconnecting: string,
+    buffering: string,
+    unsupported: string,
+    picture: string,
     message_is_not_online: string,
     message_loading_video: string,
     message_error: string,
@@ -153,6 +201,8 @@ export interface localeInterface {
   },
 
   admin_page_profiles: {
+    copy: string,
+    reset: string,
     title: string,
 
     add_profile_modal_title: string,

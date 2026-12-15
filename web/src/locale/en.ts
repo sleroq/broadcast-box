@@ -1,19 +1,42 @@
-import { localeInterface } from "./localeInterface"
+import type { localeInterface } from "./localeInterface"
 
 const locale_en: localeInterface = {
   locale: "en",
+  navigation: {
+    skip: "Skip to content",
+    language: "Language",
+    theme: "Theme",
+    browser_language: "Browser default",
+    themes: {
+      dark: "Dark",
+      light: "Light",
+      system: "System",
+      ocean: "Ocean",
+    },
+    close: "Close",
+  },
   frontpage: {
-    welcome: "Welcome to Broadcast Box",
-    welcome_subtitle: "Broadcast Box is a tool that allows you to efficiently stream high-quality video in real time, using the latest in video codecs and WebRTC technology.",
+    obs: {
+      title: "Stream with OBS",
+      service: "In OBS, open Settings → Stream and set Service to WHIP.",
+      server: "Paste this URL into Server:",
+      token: "Enter your stream key as the Bearer Token. Click OK, then Start Streaming.",
+      copy: "Copy server URL",
+      copied: "Copied",
+    },
+    publish_subtitle: "Share your screen or camera with WebRTC.",
+    publish_title: "Broadcast a stream",
+    welcome: "Watch a stream",
+    welcome_subtitle: "Watch live with MoQ or WebRTC.",
 
-    toggle_watch: "I want to watch",
-    toggle_stream: "I want to stream",
+    toggle_watch: "Watch",
+    toggle_stream: "Broadcast",
 
     stream_input_label: "Stream key",
-    stream_input_placeholder_share: "Insert the key of the stream you want to share",
-    stream_input_placeholder_join: "Insert the key of the stream you want to join",
+    stream_input_placeholder_share: "Enter your broadcast key",
+    stream_input_placeholder_join: "Enter a stream key",
 
-    stream_button_stream_start: "Start stream",
+    stream_button_stream_start: "Set up broadcast",
     stream_button_stream_join: "Join stream",
   },
 
@@ -24,6 +47,8 @@ const locale_en: localeInterface = {
   },
 
   statistics: {
+    start: "Started",
+    runtime: "Duration",
     title: "Statistics",
     no_statistics_available: "No statistics currently available",
     no_sessions: "No sessions available",
@@ -67,8 +92,8 @@ const locale_en: localeInterface = {
     connection_failed: "Failed to start Broadcast Box session",
     connection_has_packetloss: "WebRTC is experiencing packet loss",
 
-    publish_screen: "Publish Screen/Window/Tab",
-    publish_webcam: "Publish Webcam",
+    publish_screen: "Share screen or window",
+    publish_webcam: "Share camera",
 
     button_end_stream: "End stream"
   },
@@ -83,6 +108,29 @@ const locale_en: localeInterface = {
   },
 
   player: {
+    play: "Play",
+    pause: "Pause",
+    mute: "Mute",
+    unmute: "Unmute",
+    volume: "Volume",
+    retry: "Retry",
+    go_live: "Go live",
+    chat: "Toggle chat",
+    close: "Close stream",
+    fullscreen: "Fullscreen",
+    exit_fullscreen: "Exit fullscreen",
+    switch_to: "Switch to",
+    settings: "MoQ settings and stats",
+    auto: "Auto",
+    audio_layer: "Audio layer",
+    video_layer: "Video layer",
+    ms: "ms",
+    fixed_delay: "Fixed delay",
+    delay: "Playback delay",
+    reconnecting: "Reconnecting…",
+    buffering: "Buffering…",
+    unsupported: "Unsupported video codec",
+    picture: "Picture in picture",
     message_is_not_online: "is not currently streaming",
     message_loading_video: "Loading video",
     message_error: "Error",
@@ -109,7 +157,7 @@ const locale_en: localeInterface = {
   admin_login: {
     login_input_dialog_title: "Login",
     login_input_dialog_message: "Insert admin token to log in",
-    login_input_dialog_placeholder: "Insert admin token to log in",
+    login_input_dialog_placeholder: "Admin token",
     error_message_login_failed: "Login failed",
 
     button_login_text: "Login"
@@ -138,6 +186,8 @@ const locale_en: localeInterface = {
   },
 
   admin_page_profiles: {
+    copy: "Copy token",
+    reset: "Reset token",
     title: "Profiles Overview",
 
     add_profile_modal_title: "Add Profile",

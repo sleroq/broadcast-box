@@ -1,50 +1,42 @@
-import { useContext } from 'react';
-import { Link, Outlet } from 'react-router'
-import { CinemaModeContext } from "../../providers/CinemaModeProvider";
-import { HeaderContext } from '../../providers/HeaderProvider';
-import LocalesModal from '../shared/ModalLocaleSelector';
+import { useContext, useEffect } from 'react';
+import { Link, Outlet } from 'react-router';
+import { CinemaModeContext } from '../../providers/CinemaModeProvider';
+import { LocaleContext } from '../../providers/LocaleProvider';
+import Preferences from './Preferences';
 
-const RootWrapper = () => {
-  const { title } = useContext(HeaderContext)
+export default function RootWrapper() {
   const { cinemaMode } = useContext(CinemaModeContext);
-  const navbarEnabled = !cinemaMode;
+  const { locale } = useContext(LocaleContext);
+  useEffect(() => {
+    document.documentElement.lang = locale.locale;
+  }, [locale.locale]);
 
   return (
-    <div className="flex flex-col min-h-screen h-screen">
-      {navbarEnabled && (
-        <nav className='bg-gray-800 p-2 mt-0 fixed w-full z-50 top-0'>
-          <div className='flex flex-wrap items-center w-full'>
-            <div className='flex flex-1 text-white font-extrabold justify-between items-center w-full'>
-              <Link to="/" className='font-light leading-tight text-2xl'>
-                {title}
-              </Link>
-            </div>
-            <LocalesModal canCloseOnBackgroundClick={true} />
+    <div className="flex min-h-dvh flex-col">
+      {!cinemaMode && (
+        <nav className="fixed inset-x-0 top-0 z-50 bg-surface">
+          <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:bg-input focus:p-4">{locale.navigation.skip}</a>
+          <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between px-3 sm:px-8">
+            <Link to="/" className="flex items-center gap-2 font-bold tracking-tight sm:text-xl">
+              <svg aria-hidden="true" viewBox="0 0 32 32" className="size-8 rounded-[10px] bg-brand text-on-brand">
+                <path d="M6 14v4m5-9v14m5-18v22m5-16v10m5-7v4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+              </svg>
+              Broadcast Box
+            </Link>
+            <Preferences />
           </div>
-
         </nav>
       )}
-
-      <main className={`${navbarEnabled && "pt-12 md:pt-12"} flex-grow`}>
+      <main id="main" tabIndex={-1} className={cinemaMode ? 'grow' : 'grow pt-14'}>
         <Outlet />
       </main>
-
-      <footer className="mx-auto px-2 container py-6">
-        <ul className="flex items-center justify-center mt-3 text-sm:mt-0 space-x-4">
-          <li>
-            <a href="https://github.com/Glimesh/broadcast-box" className="hover:underline">GitHub</a>
-          </li>
-          <li>
-            <a href="https://pion.ly" className="hover:underline">Pion</a>
-          </li>
-          <li>
-            <a href="https://glimesh.tv" className="hover:underline">Glimesh</a>
-          </li>
-        </ul>
-      </footer>
-
+      {!cinemaMode && (
+        <footer className="flex justify-center gap-6 py-6 text-sm text-muted [&_a]:py-3 [&_a:hover]:underline">
+          <a href="https://github.com/Glimesh/broadcast-box">GitHub</a>
+          <a href="https://pion.ly">Pion</a>
+          <a href="https://glimesh.tv">Glimesh</a>
+        </footer>
+      )}
     </div>
-  )
+  );
 }
-
-export default RootWrapper
