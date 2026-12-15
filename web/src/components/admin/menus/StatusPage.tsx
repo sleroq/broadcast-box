@@ -39,12 +39,12 @@ const StatusPage = () => {
   }, [refreshStatus, statusRefreshIntervalMs])
 
   return (
-    <div className="p-6 w-full max-w-6xl mx-auto">
-      <h1 className="text-3xl font-bold mb-6">{locale.admin_page_status_page.title}</h1>
+    <div className="space-y-4">
+      <h2 className="text-xl font-semibold">{locale.admin_page_status_page.title}</h2>
 
       <div className="overflow-x-auto">
-        <table className="min-w-full rounded-lg shadow">
-          <thead className="text-white">
+        <table className="min-w-full text-sm">
+          <thead className="whitespace-nowrap text-muted">
             <tr>
               <th className="px-4 py-2 text-left">{locale.admin_page_status_page.table_header_stream_key}</th>
               <th className="px-4 py-2 text-left">{locale.admin_page_status_page.table_header_is_public}</th>
@@ -67,7 +67,7 @@ const StatusPage = () => {
               const totalPackets = totalVideoPackets + totalAudioPackets;
 
               return (
-                <tr key={index} className="border-t">
+                <tr key={index} className="odd:bg-input/60">
                   <td className="px-4 py-2 font-medium ">{status.streamKey}</td>
                   <td className="px-4 py-2 font-medium ">{status.isPublic ? locale.admin_page_status_page.yes : locale.admin_page_status_page.no}</td>
                   <td className="px-4 py-2">{status.videoTracks.length}</td>
