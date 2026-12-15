@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PeerConnectionSetup, type PeerConnectionDataChannels } from '../../components/player/functions/peerconnection';
+import { startPeerSession, type CurrentLayersMessage, type PeerConnectionDataChannels } from './functions/peerconnection';
 import type { StreamStatus } from '../../providers/StatusProvider';
-import type { PlayerProps } from './ProtocolPlayer';
+import type { PlayerProps } from './Player';
 
-export function useSocialSession(props: PlayerProps, onWebrtcLiveChange: (live: boolean) => void) {
+export function usePeerSession(props: PlayerProps, receiveMedia: boolean, onLiveChange?: (live: boolean) => void) {
   const { streamKey, onChatAdapterChange, onReactionSenderChange } = props;
   const videoRef = useRef<HTMLVideoElement>(null);
   const layerEndpointRef = useRef('');
   const [status, setStatus] = useState<StreamStatus>({ streamKey, motd: '', viewers: 0, isOnline: false });
+  const [reconnecting, setReconnecting] = useState(false);
+  const [audioLayers, setAudioLayers] = useState<string[]>([]);
+  const [videoLayers, setVideoLayers] = useState<string[]>([]);
+  const [layers, setLayers] = useState<CurrentLayersMessage>();
+  const [layerEndpoint, setLayerEndpoint] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [channels, setChannels] = useState<PeerConnectionDataChannels>();
   const [reactions, setReactions] = useState<{ id: number; x: number }[]>([]);
   const nextReaction = useRef(0);
@@ -16,35 +22,26 @@ export function useSocialSession(props: PlayerProps, onWebrtcLiveChange: (live: 
     setReactions(current => [...current.slice(-7), { id, x: Math.round((Math.random() - 0.5) * 32) }]);
   }, []);
 
-  useEffect(() => {
-    let disposed = false;
-    const controller = new AbortController();
-    let connection: RTCPeerConnection | undefined;
-    function setup() {
-      if (controller.signal.aborted) return;
-      onWebrtcLiveChange(false);
-      void PeerConnectionSetup({
-        streamKey, receiveMedia: false, signal: controller.signal, videoRef, layerEndpointRef,
-        onStateChange: () => {}, onStreamRestart: setup,
-        onLayerStatus: () => {}, onAudioLayerChange: () => {}, onVideoLayerChange: () => {},
-        onStreamStatus: next => { if (!disposed) { setStatus(next); onWebrtcLiveChange(next.isOnline); } },
-        onError: () => { if (!disposed) onWebrtcLiveChange(false); },
-        onDataChannelsChange: (next, active) => {
-          if (!disposed) setChannels(current => active ? next : current === next ? undefined : current);
-        },
-      }).then(next => {
-        if (disposed) next.close();
-        else {
-          connection = next;
-          next.addEventListener('connectionstatechange', () => {
-            if (!disposed && (next.connectionState === 'failed' || next.connectionState === 'closed' || next.connectionState === 'disconnected')) onWebrtcLiveChange(false);
-          });
-        }
-      }).catch(error => { if (!controller.signal.aborted) console.log('SocialPeerConnection.Error', error); });
-    }
-    setup();
-    return () => { disposed = true; controller.abort(); connection?.close(); };
-  }, [streamKey, onWebrtcLiveChange]);
+  useEffect(() => startPeerSession({
+    streamKey, receiveMedia, videoRef, layerEndpointRef,
+    onReconnecting() {
+      setReconnecting(true);
+      setStatus(current => ({ ...current, isOnline: false }));
+      onLiveChange?.(false);
+    },
+    onAudioLayerChange: setAudioLayers,
+    onVideoLayerChange: setVideoLayers,
+    onLayerStatus: setLayers,
+    onLayerEndpointChange: setLayerEndpoint,
+    onStreamStatus(next) {
+      setReconnecting(false);
+      setStatus(next);
+      onLiveChange?.(next.isOnline);
+    },
+    onDataChannelsChange(next, active) {
+      setChannels(current => active ? next : current === next ? undefined : current);
+    },
+  }), [streamKey, receiveMedia, onLiveChange, attempt]);
 
   useEffect(() => {
     if (!channels) return;
@@ -78,5 +75,9 @@ export function useSocialSession(props: PlayerProps, onWebrtcLiveChange: (live: 
     };
   }, [animate, channels, onReactionSenderChange, streamKey]);
 
-  return { videoRef, status, reactions, removeReaction: (id: number) => setReactions(current => current.filter(item => item.id !== id)) };
+  return {
+    videoRef, status, reconnecting, layers, audioLayers, videoLayers, layerEndpoint,
+    retry: () => setAttempt(n => n + 1),
+    reactions, removeReaction: (id: number) => setReactions(current => current.filter(item => item.id !== id)),
+  };
 }

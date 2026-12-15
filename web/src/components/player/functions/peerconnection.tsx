@@ -1,8 +1,10 @@
 import { parseLinkHeader } from "@web3-storage/parse-link-header";
-import { StreamStatus } from "../../../providers/StatusProvider";
-import { RefObject } from "react";
-import { ChatAdapter } from "../../../hooks/useChatSession";
+import type { StreamStatus } from "../../../providers/StatusProvider";
+import type { RefObject } from "react";
+import type { ChatAdapter } from "../../../hooks/useChatSession";
 import { ChatDataChannelAdapter, DATA_CHANNEL_LABEL as CHAT_DATA_CHANNEL_LABEL } from "./chatDataChannel";
+import toBase64Utf8 from '../../../utilities/base64';
+import { maintainPeer } from "./peerReconnect";
 
 const REACTION_DATA_CHANNEL_LABEL = "bb-data-v1";
 
@@ -31,14 +33,6 @@ interface LayersMessagePayload {
 	[mediaId: string]: LayersMessageTrack | undefined
 }
 
-enum SetupPeerConnectionError {
-	INVALID_WHEP_RESPONSE
-}
-enum SetupPeerConnectionStateChange {
-	ONLINE,
-	OFFLINE
-}
-
 export interface SetupPeerConnectionProps {
 	streamKey: string,
 	receiveMedia?: boolean,
@@ -46,14 +40,12 @@ export interface SetupPeerConnectionProps {
 	videoRef: RefObject<HTMLVideoElement | null>,
 	layerEndpointRef: RefObject<string>,
 
-	onError: (error: SetupPeerConnectionError) => void,
+	onReconnecting: () => void,
 	onStreamStatus: (status: StreamStatus) => void,
 	onLayerStatus: (layers: CurrentLayersMessage) => void,
 	onAudioLayerChange: (layers: string[]) => void,
 	onVideoLayerChange: (layers: string[]) => void,
 	onLayerEndpointChange?: (endpoint: string) => void,
-	onStateChange: (state: SetupPeerConnectionStateChange) => void,
-	onStreamRestart: () => void,
 	onDataChannelsChange?: (channels: PeerConnectionDataChannels, active: boolean) => void,
 }
 
@@ -62,173 +54,98 @@ export interface PeerConnectionDataChannels {
 	reactionDataChannel: RTCDataChannel,
 }
 
-const stopVideoTrack = (videoElement: HTMLVideoElement | null) => {
-	const currentStream = videoElement?.srcObject;
-	if (currentStream instanceof MediaStream) {
-		currentStream.getTracks().forEach(track => track.stop());
-	}
-}
-const clearVideoElement = (videoElement: HTMLVideoElement | null) => {
-	if(videoElement){
-		videoElement.srcObject = null
-	}
+export function startPeerSession(props: SetupPeerConnectionProps): () => void {
+	return maintainPeer(
+		(peer, signal, restart) => setupPeer(props, peer, signal, restart),
+		props.onReconnecting,
+		props.signal,
+	)
 }
 
-export async function PeerConnectionSetup(props: SetupPeerConnectionProps): Promise<RTCPeerConnection> {
-	const {
-		streamKey,
-		receiveMedia = true,
-		signal,
-		videoRef,
-		layerEndpointRef,
-		onStreamRestart,
-		onStreamStatus,
-		onLayerStatus,
-		onAudioLayerChange,
-		onVideoLayerChange,
-		onLayerEndpointChange,
-		onError,
-		onDataChannelsChange } = props
+async function setupPeer(props: SetupPeerConnectionProps, peer: RTCPeerConnection, signal: AbortSignal, restart: () => void) {
+	const { streamKey, receiveMedia = true, videoRef, layerEndpointRef, onDataChannelsChange } = props
+	const video = receiveMedia ? videoRef.current : null
+	if (receiveMedia && !video) throw new Error('PeerConnection.VideoRef is null')
 
-	if (videoRef.current === null){
-		throw new Error("PeerConnection.VideoRef is null")
+	if (video) {
+		const stream = new MediaStream()
+		peer.addEventListener('track', ({ track }) => {
+			stream.addTrack(track)
+			video.srcObject = stream
+			track.addEventListener('ended', () => stream.removeTrack(track), { signal })
+		}, { signal })
+		signal.addEventListener('abort', () => {
+			stream.getTracks().forEach(track => track.stop())
+			if (video.srcObject === stream) video.srcObject = null
+		}, { once: true })
 	}
 
-	stopVideoTrack(videoRef.current)
-	clearVideoElement(videoRef.current)
-
-	// Create peerconnection
-	const peerConnection = await createPeerConnection()
-	const chatDataChannel = peerConnection.createDataChannel(CHAT_DATA_CHANNEL_LABEL)
 	const chatAdapter = new ChatDataChannelAdapter()
-	chatAdapter.attachChannel(chatDataChannel)
-	const reactionDataChannel = peerConnection.createDataChannel(REACTION_DATA_CHANNEL_LABEL)
-	const dataChannels = { chatAdapter, reactionDataChannel }
-	let evtSource: EventSource | undefined
-	let dataChannelsPublished = false
-	let isClosed = false
-
-	const clearDataChannels = () => {
+	const chat = peer.createDataChannel(CHAT_DATA_CHANNEL_LABEL)
+	const reactionDataChannel = peer.createDataChannel(REACTION_DATA_CHANNEL_LABEL)
+	const channels = { chatAdapter, reactionDataChannel }
+	chatAdapter.attachChannel(chat)
+	signal.addEventListener('abort', () => {
 		chatAdapter.detachChannel()
-		if (dataChannelsPublished) {
-			dataChannelsPublished = false
-			onDataChannelsChange?.(dataChannels, false)
-		}
-	}
+		onDataChannelsChange?.(channels, false)
+	}, { once: true })
+	// Publish before negotiation so chat history and early messages have listeners.
+	onDataChannelsChange?.(channels, true)
+	signal.throwIfAborted()
 
-	const closeConnection = () => {
-		if (isClosed) {
-			return
-		}
+	const direction = receiveMedia ? 'recvonly' : 'inactive'
+	peer.addTransceiver('audio', { direction })
+	peer.addTransceiver('video', { direction })
+	const { layer, events } = await negotiateWhep(peer, streamKey, signal)
+	signal.throwIfAborted()
 
-		isClosed = true
-		signal?.removeEventListener("abort", closeConnection)
-		evtSource?.close()
-		clearDataChannels()
-		peerConnection.close()
-	}
-
-	signal?.addEventListener("abort", closeConnection, { once: true })
-
-	try {
-		signal?.throwIfAborted()
-		// Publish before negotiation so chat history and early raw messages have listeners.
-		// Every failure path below rolls this exact bundle back through closeConnection.
-		dataChannelsPublished = true
-		onDataChannelsChange?.(dataChannels, true)
-
-		// Config
-		peerConnection.addTransceiver('audio', { direction: receiveMedia ? 'recvonly' : 'inactive' })
-		peerConnection.addTransceiver('video', { direction: receiveMedia ? 'recvonly' : 'inactive' })
-
-		// Setup events
-		const remoteStream = new MediaStream();
-		peerConnection.ontrack = (event: RTCTrackEvent) => {
-			remoteStream.addTrack(event.track);
-			if (videoRef.current) {
-				videoRef.current.srcObject = remoteStream;
-			} else {
-				console.log("PeerConnection.onTrack", "Could not find VideoRef")
-			}
-
-			event.track.onended = () => remoteStream.removeTrack(event.track)
-		}
-
-		// Begin negotiation
-		const offer = await peerConnection.createOffer({ iceRestart: true })
-		offer["sdp"] = offer["sdp"]!.replace("useinbandfec=1", "useinbandfec=1;stereo=1")
-		await peerConnection.setLocalDescription(offer)
-
-		const whepResponse = await fetch(`/api/whep`, {
-			method: 'POST',
-			signal,
-			headers: {
-				Authorization: `Bearer ${streamKey}`,
-				'Content-Type': 'application/sdp'
-			},
-			body: offer.sdp,
-		})
-
-		signal?.throwIfAborted()
-		if (!whepResponse.ok) {
-			onError(SetupPeerConnectionError.INVALID_WHEP_RESPONSE)
-			throw new Error(`Invalid WHEP response: ${whepResponse.status}`)
-		}
-
-		const parsedLinkHeader = parseLinkHeader(whepResponse.headers.get('Link'))
-		if (parsedLinkHeader === null || parsedLinkHeader === undefined) {
-			throw new DOMException("Missing link header");
-		}
-
-		layerEndpointRef.current = `${parsedLinkHeader['urn:ietf:params:whep:ext:core:layer'].url}`
-		onLayerEndpointChange?.(layerEndpointRef.current)
-		evtSource = new EventSource(`${parsedLinkHeader['urn:ietf:params:whep:ext:core:server-sent-events'].url}`)
-
-		evtSource.onerror = (ev: Event) => {
-			console.error("PeerConnection.EventSource", ev)
-		}
-
-		evtSource.addEventListener("streamStart", () => {
-			console.log("PeerConnection.EventSource", "Reset Stream", streamKey)
-			closeConnection()
-			onStreamRestart()
-		})
-
-		evtSource.addEventListener("status", (event: MessageEvent) => {
-			onStreamStatus(JSON.parse(event.data) as StreamStatus)
-		})
-
-		evtSource.addEventListener("currentLayers", (event: MessageEvent) => {
-			onLayerStatus(JSON.parse(event.data) as CurrentLayersMessage)
-		})
-
-		evtSource.addEventListener("layers", event => {
-			const parsed = JSON.parse(event.data) as LayersMessagePayload
-			const videoLayerIds = parsed['1']?.layers.map((layer) => layer.encodingId) ?? []
-			const audioLayerIds = parsed['2']?.layers.map((layer) => layer.encodingId) ?? []
-			onVideoLayerChange(videoLayerIds)
-			onAudioLayerChange(audioLayerIds)
-		})
-
-		const answer = await whepResponse.text()
-		await peerConnection.setRemoteDescription({ sdp: answer, type: 'answer' })
-
-		peerConnection.addEventListener('connectionstatechange', () => {
-			if (
-				peerConnection.connectionState === 'closed' ||
-				peerConnection.connectionState === 'failed'
-			) {
-				closeConnection()
-			}
-		})
-
-		return peerConnection;
-	} catch (error) {
-		closeConnection()
-		throw error
-	}
+	// EventSource retries transient failures independently of the media connection.
+	const source = new EventSource(events)
+	signal.addEventListener('abort', () => {
+		source.close()
+		layerEndpointRef.current = ''
+	}, { once: true })
+	source.addEventListener('streamStart', restart, { signal })
+	source.addEventListener('status', event => {
+		props.onStreamStatus(JSON.parse(event.data))
+	}, { signal })
+	source.addEventListener('currentLayers', event => {
+		props.onLayerStatus(JSON.parse(event.data))
+	}, { signal })
+	source.addEventListener('layers', event => {
+		const parsed: LayersMessagePayload = JSON.parse(event.data)
+		props.onVideoLayerChange(parsed['1']?.layers.map(layer => layer.encodingId) ?? [])
+		if (!signal.aborted) props.onAudioLayerChange(parsed['2']?.layers.map(layer => layer.encodingId) ?? [])
+	}, { signal })
+	layerEndpointRef.current = layer
+	props.onLayerEndpointChange?.(layer)
 }
 
-async function createPeerConnection(): Promise<RTCPeerConnection> {
-	return new RTCPeerConnection();
+async function negotiateWhep(peer: RTCPeerConnection, streamKey: string, signal: AbortSignal) {
+	const offer = await peer.createOffer()
+	signal.throwIfAborted()
+	offer.sdp = offer.sdp?.replace('useinbandfec=1', 'useinbandfec=1;stereo=1')
+	await peer.setLocalDescription(offer)
+	signal.throwIfAborted()
+
+	const response = await fetch('/api/whep', {
+		method: 'POST',
+		signal,
+		headers: {
+			Authorization: `Bearer ${toBase64Utf8(streamKey)}`,
+			'Content-Type': 'application/sdp',
+		},
+		body: offer.sdp,
+	})
+	signal.throwIfAborted()
+	if (!response.ok) throw new Error(`Invalid WHEP response: ${response.status}`)
+	const links = parseLinkHeader(response.headers.get('Link'))
+	const layer = links?.['urn:ietf:params:whep:ext:core:layer']?.url
+	const events = links?.['urn:ietf:params:whep:ext:core:server-sent-events']?.url
+	if (!layer || !events) throw new Error('Missing WHEP links')
+
+	const answer = await response.text()
+	signal.throwIfAborted()
+	await peer.setRemoteDescription({ sdp: answer, type: 'answer' })
+	return { layer, events }
 }
