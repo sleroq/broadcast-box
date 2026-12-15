@@ -9,7 +9,6 @@ import { LocaleContext } from '../../providers/LocaleProvider';
 import type { PlayerProps } from './Player';
 import type { usePeerSession } from './usePeerSession';
 import { StatusMessageComponent, type PlaybackState } from './components/StatusMessageComponent';
-import './player.css';
 
 interface FrameProps extends PlayerProps {
   protocol: 'MoQ' | 'WebRTC';

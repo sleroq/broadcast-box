@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Keep the player layer after Tailwind's reset, even when Vite splits JS chunks. */
+@import './components/player/player.css';
 
 @theme static {
 	--color-background: light-dark(#f4f5f8, #121214);
