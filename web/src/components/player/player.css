@@ -1,0 +1,32 @@
+@layer components {
+  .player-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    min-width: 40px;
+    height: 40px;
+    border-radius: 999px;
+  }
+  .player-button svg { width: 1.35rem; height: 1.35rem; }
+  .player-button[aria-pressed=true] { background: var(--color-brand); color: var(--color-on-brand); }
+  .player-button:disabled { opacity: .4; }
+  .player-idle .player-hit { cursor: none; }
+  .player-idle .player-chrome:not(:has(:focus-visible, :popover-open)) { opacity: 0; pointer-events: none; }
+  .player-frame:fullscreen { width: 100%; height: 100%; }
+  .player-frame:fullscreen > div:first-child { flex: 1; }
+  .player-frame :focus-visible { outline-offset: -2px; }
+  @media (hover: hover) {
+    .player-button:enabled:hover { background-color: color-mix(in srgb, currentColor 16%, transparent); }
+    .player-button[aria-pressed=true]:hover { background-color: var(--color-brand-hover); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .player-button { transition: scale 200ms ease-out; }
+    .player-button:active { scale: .96; }
+    .player-chrome { transition: opacity 200ms ease; }
+  }
+  @container (width < 24rem) {
+    .player-button { min-width: 34px; }
+    .player-button svg { width: 1.15rem; height: 1.15rem; }
+  }
+}

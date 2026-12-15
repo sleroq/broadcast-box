@@ -1,19 +1,42 @@
-import { localeInterface } from "./localeInterface"
+import type { localeInterface } from "./localeInterface"
 
 const locale_da: localeInterface = {
   locale: "da",
+  navigation: {
+    skip: "Gå til indhold",
+    language: "Sprog",
+    theme: "Tema",
+    browser_language: "Browserens sprog",
+    themes: {
+      dark: "Mørkt",
+      light: "Lyst",
+      system: "System",
+      ocean: "Hav",
+    },
+    close: "Luk",
+  },
   frontpage: {
-    welcome: "Velkommen til Broadcast Box",
-    welcome_subtitle: "Broadcast Box er et værktøj, der gør det muligt at streame video i høj kvalitet i realtid ved hjælp af de nyeste video-codecs og WebRTC-teknologi.",
+    obs: {
+      title: "Stream med OBS",
+      service: "Åbn Indstillinger → Stream i OBS, og vælg WHIP som tjeneste.",
+      server: "Indsæt denne adresse i Server:",
+      token: "Brug din streamnøgle som Bearer Token. Klik på OK og derefter på Start streaming.",
+      copy: "Kopiér serveradresse",
+      copied: "Kopieret",
+    },
+    publish_subtitle: "Del din skærm eller dit kamera med WebRTC.",
+    publish_title: "Send en stream",
+    welcome: "Se en stream",
+    welcome_subtitle: "Se live med MoQ eller WebRTC.",
 
-    toggle_watch: "Jeg vil se",
-    toggle_stream: "Jeg vil streame",
+    toggle_watch: "Se",
+    toggle_stream: "Send",
 
     stream_input_label: "Stream-nøgle",
-    stream_input_placeholder_share: "Indsæt nøglen til det stream, du vil dele",
-    stream_input_placeholder_join: "Indsæt nøglen til det stream, du vil deltage i",
+    stream_input_placeholder_share: "Indtast din sendenøgle",
+    stream_input_placeholder_join: "Indtast en stream-nøgle",
 
-    stream_button_stream_start: "Start stream",
+    stream_button_stream_start: "Klargør udsendelse",
     stream_button_stream_join: "Deltag i stream",
   },
 
@@ -24,6 +47,8 @@ const locale_da: localeInterface = {
   },
 
   statistics: {
+    start: "Startet",
+    runtime: "Varighed",
     title: "Statistik",
     no_statistics_available: "Ingen statistik tilgængelig i øjeblikket",
     no_sessions: "Ingen sessioner tilgængelige",
@@ -67,8 +92,8 @@ const locale_da: localeInterface = {
     connection_failed: "Kunne ikke starte Broadcast Box-session",
     connection_has_packetloss: "WebRTC oplever pakketab",
 
-    publish_screen: "Del skærm/vindue/faneblad",
-    publish_webcam: "Del webcam",
+    publish_screen: "Del skærm eller vindue",
+    publish_webcam: "Del kamera",
 
     button_end_stream: "Afslut stream"
   },
@@ -84,6 +109,29 @@ const locale_da: localeInterface = {
   },
 
   player: {
+    play: "Afspil",
+    pause: "Sæt på pause",
+    mute: "Slå lyd fra",
+    unmute: "Slå lyd til",
+    volume: "Lydstyrke",
+    retry: "Prøv igen",
+    go_live: "Gå til live",
+    chat: "Vis eller skjul chat",
+    close: "Luk stream",
+    fullscreen: "Fuld skærm",
+    exit_fullscreen: "Afslut fuld skærm",
+    switch_to: "Skift til",
+    settings: "MoQ-indstillinger og statistik",
+    auto: "Automatisk",
+    audio_layer: "Lydlag",
+    video_layer: "Videolag",
+    ms: "ms",
+    fixed_delay: "Fast forsinkelse",
+    delay: "Afspilningsforsinkelse",
+    reconnecting: "Genopretter forbindelsen…",
+    buffering: "Indlæser…",
+    unsupported: "Videokodek understøttes ikke",
+    picture: "Billede i billede",
     message_is_not_online: "streamer ikke i øjeblikket",
     message_loading_video: "Indlæser video",
     message_error: "Fejl",
@@ -110,7 +158,7 @@ const locale_da: localeInterface = {
   admin_login: {
     login_input_dialog_title: "Login",
     login_input_dialog_message: "Indsæt admin-token for at logge ind",
-    login_input_dialog_placeholder: "Indsæt admin-token for at logge ind",
+    login_input_dialog_placeholder: "Admin-token",
     error_message_login_failed: "Login mislykkedes",
     button_login_text: "Login"
   },
@@ -138,6 +186,8 @@ const locale_da: localeInterface = {
   },
 
   admin_page_profiles: {
+    copy: "Kopiér token",
+    reset: "Nulstil token",
     title: "Profiloversigt",
 
     add_profile_modal_title: "Tilføj profil",
@@ -184,6 +234,10 @@ const locale_da: localeInterface = {
 
   chat: {
     title: "Chat",
+    as_user: "Som",
+    choose_name: "Vælg et navn",
+    save_name: "Gem navn",
+    name_too_long: "Navnet er for langt",
     placeholder_input: "Skriv en besked",
     button_reaction_title: "Send reaktion",
     button_change_display_name_title: "Skift visningsnavn",
@@ -196,9 +250,8 @@ const locale_da: localeInterface = {
     error_failed_to_connect: "Kunne ikke forbinde til chat",
     error_not_connected: "Chat er ikke forbundet",
     error_failed_to_send: "Kunne ikke sende besked",
-    modal_display_name_title: "Visningsnavn",
-    modal_display_name_message: "Indstil dit visningsnavn til chat",
-    modal_display_name_placeholder: "Indtast visningsnavn",
+    display_name_title: "Visningsnavn",
+    display_name_placeholder: "Indtast visningsnavn",
   },
 }
 export default locale_da

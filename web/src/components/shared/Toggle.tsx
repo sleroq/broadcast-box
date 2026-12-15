@@ -17,34 +17,26 @@ interface Props {
 
 export default function Toggle(props: Props) {
   return (
-    <div>
-      {/* Label */}
-      {props.label && (
-        <label className='block text-sm font-bold mb-2'>
-          {props.label}
-        </label>
-      )}
-
-      {/* Toggle */}
-      <div className="flex rounded-md shadow-xs justify-center" role="group">
-        <button
-          type="button"
-          onClick={() => props.onClickLeft?.()}
-          className={`${props.selected === "Left" ? "bg-blue-700" : ""} flex items-center px-4 py-2 text-sm font-medium border border-gray-200 rounded-s-lg hover:bg-blue-800 dark:border-gray-700 dark:text-white dark:hover:text-white dark:hover:bg-blue-700 dark:focus:ring-blue-500 dark:focus:text-white gap-1`}>
-
-          {props.iconLeft && getIcon(props.iconLeft)}
-          {props.titleLeft}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => props.onClickRight?.()}
-          className={`${props.selected === "Right" ? "bg-blue-700" : ""} flex items-center px-4 py-2 text-sm font-medium border border-gray-200 rounded-e-lg hover:bg-blue-800 dark:border-gray-700 dark:text-white dark:hover:text-white dark:hover:bg-blue-700 dark:focus:ring-blue-500 dark:focus:text-white gap-1`}>
-
-          {props.iconRight && getIcon(props.iconRight)}
-          {props.titleRight}
-        </button>
-
+    <div role="group" aria-label={props.label}>
+      {props.label && <span className="mb-2 block text-sm font-medium">{props.label}</span>}
+      <div className="grid grid-cols-2 rounded-xl bg-background">
+        {(["Left", "Right"] as const).map(side => {
+          const icon = props[`icon${side}`];
+          return (
+            <button
+              key={side}
+              type="button"
+              disabled={props.isDisabled}
+              aria-pressed={props.selected === side}
+              onClick={props[`onClick${side}`]}
+              className="flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-muted hover:text-foreground aria-pressed:bg-input aria-pressed:text-foreground aria-pressed:[&_svg]:text-accent"
+            >
+              {icon && getIcon(icon)}
+              {props[`title${side}`]}
+            </button>
+          );
+        })}
       </div>
-    </div>)
+    </div>
+  );
 }

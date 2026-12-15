@@ -3,6 +3,15 @@
 [![License][license-image]][license-url]
 [![Discord][discord-image]][discord-invite-url]
 
+This fork of [Glimesh/Broadcast Box](https://github.com/Glimesh/broadcast-box) improves the web UI and adds Media over QUIC (MoQ) playback alongside WebRTC.
+
+- Watch via MoQ or WebRTC with automatic fallback to the live stream, reconnection, and adjustable MoQ delay.
+- Use the same controls on desktop and mobile, with cinema mode, keyboard shortcuts, and remembered volume.
+- Change your chat name without losing your draft, or copy the OBS server URL from the Broadcast tab.
+- Follow your browser’s theme and language, or choose a theme and switch between English, Danish, Russian, and Ukrainian.
+
+MoQ playback uses an external relay. Set `VITE_MOQ_RELAY_URL` when building the frontend to use your own instead of `https://moq-relay.cum.army`.
+
 - [What is Broadcast Box](#what-is-broadcast-box)
 - [Using](#using)
   - [OBS Broadcasting](#obs-broadcasting)

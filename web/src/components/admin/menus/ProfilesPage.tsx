@@ -115,10 +115,10 @@ const ProfilesPage = () => {
 
 
   return (
-    <div className="p-6 w-full h-full max-w-6xl mx-auto flex flex-col justify-between">
-      <h1 className="text-3xl font-bold mb-6">{locale.admin_page_profiles.title}</h1>
+    <div className="space-y-4">
+      <h2 className="text-xl font-semibold">{locale.admin_page_profiles.title}</h2>
 
-      <div className="overflow-x-auto h-full">
+      <div className="overflow-x-auto">
         <ModalTextInput
           title={locale.admin_page_profiles.add_profile_modal_title}
           message={locale.admin_page_profiles.add_profile_modal_message}
@@ -140,8 +140,8 @@ const ProfilesPage = () => {
           onDeny={() => setIsRemoveProfileModalOpen("")}
         />
 
-        <table className="min-w-full rounded-lg">
-          <thead className=" text-white">
+        <table className="min-w-full text-sm">
+          <thead className="whitespace-nowrap text-muted">
             <tr>
               <th className="px-4 py-2 text-left">{locale.admin_page_profiles.table_header_stream_key}</th>
               <th className="px-4 py-2 text-left">{locale.admin_page_profiles.table_header_is_public}</th>
@@ -153,7 +153,7 @@ const ProfilesPage = () => {
           <tbody>
             {response?.map((profile, index) => {
               return (
-                <tr key={index} className="border-t">
+                <tr key={index} className="odd:bg-input/60">
                   <td className="px-4 py-2 font-medium ">
                     {profile.streamKey}
                   </td>
@@ -164,24 +164,27 @@ const ProfilesPage = () => {
                   </td>
                   <td className="px-4 py-2">{profile.motd}</td>
                   <td className="px-4 py-2 flex flex-row justify-between items-center">
-                    <div
-                      title="Copy to clipboard"
-                      className="flex flex-row gap-1 cursor-pointer"
-                      onClick={() => copyTokenToClipboard(profile.token)} >
+                    <button
+                      title={locale.admin_page_profiles.copy}
+                      className="flex min-h-11 items-center gap-2 hover:text-accent"
+                      onClick={() => copyTokenToClipboard(profile.token)}>
                       {getIcon("Copy")}
                       {profile.token}
-                    </div>
-
-                    <ArrowPathIcon
-                      className="ml-2 h-6"
-                      onClick={() => resetProfileToken(profile.streamKey)}
-                    />
+                    </button>
+                    <button
+                      className="rounded-xl p-3 hover:bg-input"
+                      aria-label={locale.admin_page_profiles.reset}
+                      onClick={() => resetProfileToken(profile.streamKey)}>
+                      <ArrowPathIcon className="size-5" />
+                    </button>
                   </td>
-                  <td className="px-4 py-2 items-center">
-                    <XMarkIcon
-                      className="ml-2 h-6 text-red-700"
-                      onClick={() => setIsRemoveProfileModalOpen(() => profile.streamKey)}
-                    />
+                  <td className="px-4 py-2">
+                    <button
+                      className="rounded-xl p-3 hover:bg-input"
+                      aria-label={locale.admin_page_profiles.remove_profile_modal_title}
+                      onClick={() => setIsRemoveProfileModalOpen(profile.streamKey)}>
+                      <XMarkIcon className="size-5" />
+                    </button>
                   </td>
                 </tr>
               );

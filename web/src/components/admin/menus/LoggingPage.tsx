@@ -34,10 +34,10 @@ const LoggingPage = () => {
   useEffect(() => getLogs(), [])
 
   return (
-    <div className="flex flex-col p-6 w-full max-w-6xl">
-      <h1 className="text-3xl font-bold mb-6">{locale.admin_page_logging.title}</h1>
+    <div className="space-y-4">
+      <h2 className="text-xl font-semibold">{locale.admin_page_logging.title}</h2>
 
-      <div className="flex whitespace-pre-line overflow-y-scroll max-h-250">
+      <div className="whitespace-pre-wrap wrap-anywhere overflow-auto max-h-[60dvh] font-mono text-sm">
         {response}
       </div>
     </div>

@@ -1,7 +1,6 @@
 import { useContext, useState } from "react";
 import { useNavigate } from "react-router";
 import Card from "../shared/Card";
-import Button from "../shared/Button";
 import StatusPage from "./menus/StatusPage";
 import ProfilesPage from "./menus/ProfilesPage";
 import ApiPage from "./menus/ApiPage";
@@ -13,42 +12,38 @@ const AdminFrontpage = () => {
   const { locale } = useContext(LocaleContext)
   const [currentMenu, setCurrentMenu] = useState<string>("Status");
 
-  const onChangeMenu = (name: string) => setCurrentMenu(() => name);
+  const menus = [
+    { name: "Status", label: locale.admin_page.menu_status, page: <StatusPage /> },
+    { name: "Profiles", label: locale.admin_page.menu_profiles, page: <ProfilesPage /> },
+    { name: "API", label: locale.admin_page.menu_api, page: <ApiPage />, disabled: true },
+    { name: "Logging", label: locale.admin_page.menu_logging, page: <LoggingPage /> },
+    { name: "Settings", label: locale.admin_page.menu_settings, disabled: true },
+  ];
   const logout = () => {
     clearAdminToken();
     navigation("/");
   };
 
   return (
-    <div className="flex items-center h-full w-full flex-col justify-between">
-      <h2 className="text-4xl mb-2">{locale.admin_page.title}</h2>
-
-      <div className="flex flex-row w-full h-full space-x-2">
-        <div className="flex-1 space-x-2">
-          <Card title={locale.admin_page.menu_settings}>
-            <div className="flex flex-col h-full p-2 space-y-2">
-              <Button title={locale.admin_page.menu_status} stretch onClick={() => onChangeMenu("Status")} />
-              <Button title={locale.admin_page.menu_profiles} stretch onClick={() => onChangeMenu("Profiles")} />
-              <Button title={locale.admin_page.menu_api} stretch onClick={() => onChangeMenu("API")} isDisabled />
-              <Button title={locale.admin_page.menu_logging} stretch onClick={() => onChangeMenu("Logging")} />
-            </div>
-
-            <div className="flex flex-col p-2 space-y-2">
-              <Button title={locale.admin_page.menu_settings} stretch onClick={() => onChangeMenu("Settings")} isDisabled />
-              <Button title={locale.admin_page.menu_logout} stretch onClick={logout} />
-            </div>
-          </Card>
-        </div>
-
-        <div className={"flex-3"}>
-          <Card>
-            {currentMenu === "Status" && <StatusPage />}
-            {currentMenu === "Profiles" && <ProfilesPage />}
-            {currentMenu === "API" && <ApiPage />}
-            {currentMenu === "Logging" && <LoggingPage />}
-          </Card>
-        </div>
+    <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-3xl font-semibold tracking-tight">{locale.admin_page.title}</h1>
+        <button className="rounded-xl px-4 py-3 text-accent hover:bg-input" onClick={logout}>{locale.admin_page.menu_logout}</button>
       </div>
+      <nav className="mb-4 flex flex-wrap gap-1" aria-label={locale.admin_page.title}>
+        {menus.map(menu => (
+          <button
+            key={menu.name}
+            className="rounded-xl px-4 py-3 text-sm font-medium text-muted enabled:hover:bg-input disabled:opacity-50 aria-pressed:bg-input aria-pressed:text-foreground"
+            disabled={menu.disabled}
+            aria-pressed={currentMenu === menu.name}
+            onClick={() => setCurrentMenu(menu.name)}
+          >
+            {menu.label}
+          </button>
+        ))}
+      </nav>
+      <Card>{menus.find(menu => menu.name === currentMenu)?.page}</Card>
     </div>
   );
 };

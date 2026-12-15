@@ -38,23 +38,21 @@ const Statistics = () => {
   }, [])
 
   return (
-    <div className="p-6 min-h-screen">
-      <h2 className="text-4xl font-semibold mb-4">📊 {locale.statistics.title}</h2>
+    <div className="mx-auto max-w-6xl px-4 py-8 tabular-nums wrap-anywhere">
+      <h1 className="text-3xl font-semibold tracking-tight mb-6">{locale.statistics.title}</h1>
 
-      {!streamStatus || streamStatus?.length === 0 && (
-        <p className="text-center text-gray-500 mt-10 text-3xl">{locale.statistics.no_statistics_available}</p>
+      {streamStatus?.length === 0 && (
+        <p className="text-muted">{locale.statistics.no_statistics_available}</p>
       )}
 
       <div className="space-y-6">
-        {streamStatus?.sort(sortByStreamKey)
+        {streamStatus?.slice().sort(sortByStreamKey)
           .map((status, i) => (
-            <div key={i} className="border border-gray-300 rounded-lg p-4 shadow-sm">
-              <div className="text-lg font-medium text-indigo-400 m-0 flex flex-row justify-between content-center">
-                <div className="px-4 py-2 rounded-lg text-2xl">
-                  Stream Key: {status.streamKey}
-                </div>
-                <div className="px-4 py-2 rounded-lg text-1xl">
-                  Start: {new Date(status.streamStart).toLocaleString()} - Runtime {formatRuntime(runtime(new Date(status.streamStart)))}
+            <div key={i} className="rounded-2xl bg-surface p-5 space-y-6 text-sm [&_strong]:font-medium [&_strong]:text-muted">
+              <div className="flex flex-wrap gap-4 items-center justify-between">
+                <h2 className="text-2xl font-semibold text-accent">{status.streamKey}</h2>
+                <div className="text-muted">
+                  {locale.statistics.start}: {new Date(status.streamStart).toLocaleString(locale.locale)} · {locale.statistics.runtime}: {formatRuntime(runtime(new Date(status.streamStart)))}
                 </div>
                 <Button
                   title={locale.statistics.button_watch_stream}
@@ -62,16 +60,16 @@ const Statistics = () => {
                 />
               </div>
 
-              <div className="flex justify-start">
+              <div className="grid gap-4 md:grid-cols-2">
                 {/* VideoTracks */}
-                <div className="mb-4 mt-4 mr-4">
-                  <h3 className="text-2xl font-semibold mb-4">🎥 {locale.statistics.video_tracks}</h3>
-                  <div className="gap-4">
+                <div>
+                  <h3 className="text-lg font-semibold mb-2">{locale.statistics.video_tracks}</h3>
+                  <div className="space-y-3">
                     {status.videoTracks.length === 0 && (
-                      <p className="text-center text-gray-500 text-3xl">{locale.statistics.video_track_not_available}</p>
+                      <p className="text-muted">{locale.statistics.video_track_not_available}</p>
                     )}
                     {status.videoTracks.map((stream, index) => (
-                      <div key={index} className="rounded-md p-3 min-h-25 border border-indigo-100" >
+                      <div key={index} className="rounded-xl p-4 bg-background space-y-1" >
                         <div><strong>{locale.statistics.rid}:</strong> {stream.rid}</div>
                         <div><strong>{locale.statistics.video_bitrate}:</strong> {bytesToMbps(stream.bitrate)} Mbps</div>
                         <div><strong>{locale.statistics.video_bitrate_total_out}:</strong> {bytesToMbps(status.sessions.reduce((prev, curr) => prev + curr.videoBitrate, 0))} Mbps</div>
@@ -84,14 +82,14 @@ const Statistics = () => {
                 </div>
 
                 {/* AudioTracks */}
-                <div className="mb-4 mt-4">
-                  <h3 className="text-2xl font-semibold mb-4">🎥 {locale.statistics.audio_tracks}</h3>
-                  <div className="gap-4">
+                <div>
+                  <h3 className="text-lg font-semibold mb-2">{locale.statistics.audio_tracks}</h3>
+                  <div className="space-y-3">
                     {status.audioTracks.length === 0 && (
-                      <p className="text-center text-gray-500 text-3xl">{locale.statistics.audio_track_not_available}</p>
+                      <p className="text-muted">{locale.statistics.audio_track_not_available}</p>
                     )}
                     {status.audioTracks.map((stream, index) => (
-                      <div key={index} className="rounded-md p-3 min-h-25 border border-indigo-100">
+                      <div key={index} className="rounded-xl p-4 bg-background space-y-1">
                         <div><strong>{locale.statistics.rid}:</strong> {stream.rid}</div>
                         <div><strong>{locale.statistics.packets_received}:</strong> {stream.packetsReceived}</div>
                         <div><strong>{locale.statistics.packets_dropped}:</strong> {stream.packetsDropped}</div>
@@ -103,30 +101,29 @@ const Statistics = () => {
 
               {/* WhepSessions */}
               <div>
-                <h3 className="text-2xl font-semibold mb-4">🧬 {locale.statistics.whep_sessions}</h3>
+                <h3 className="text-lg font-semibold mb-2">{locale.statistics.whep_sessions}</h3>
                 <div className="grid grid-cols-1 gap-4">
                   {status.sessions.length === 0 && (
-                    <p className="text-center text-gray-500 text-3xl">{locale.statistics.no_sessions}</p>
+                    <p className="text-muted">{locale.statistics.no_sessions}</p>
                   )}
-                  {status.sessions.sort(sortByUuid)
+                  {status.sessions.slice().sort(sortByUuid)
                     .map((session, index) => (
-                      <div key={index} className="rounded-md p-3 border border-indigo-100">
+                      <div key={index} className="rounded-xl p-4 bg-background space-y-1">
                         <div><strong>ID:</strong> {session.id}</div>
                         <div className="mb-2" />
 
-                        <div className="flex flex-row">
+                        <div className="grid gap-4 sm:grid-cols-2">
                           <div>
-                            <div className="text-xl"><strong>{locale.statistics.audio}</strong> </div>
+                            <div className="text-base"><strong>{locale.statistics.audio}</strong> </div>
                             <div><strong>{locale.statistics.layer}:</strong> {session.audioLayerCurrent}</div>
                             <div><strong>{locale.statistics.packets_written}:</strong> {session.audioPacketsWritten}</div>
                             <div><strong>{locale.statistics.timestamp}:</strong> {session.audioTimestamp}</div>
                             <div><strong>{locale.statistics.sequence_number}:</strong> {session.audioSequenceNumber}</div>
                           </div>
 
-                          <div className="mr-8" />
 
                           <div>
-                            <div className="text-xl"><strong>{locale.statistics.video}</strong> </div>
+                            <div className="text-base"><strong>{locale.statistics.video}</strong> </div>
                             <div><strong>{locale.statistics.layer}:</strong> {session.videoLayerCurrent}</div>
                             <div><strong>{locale.statistics.timestamp}:</strong> {session.videoTimestamp}</div>
                             <div><strong>{locale.statistics.video_bitrate}:</strong> {bytesToMbps(session.videoBitrate)} Mbps</div>

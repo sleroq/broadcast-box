@@ -1,58 +1,27 @@
-import { useContext } from "react";
-import { VideoCameraIcon, VideoCameraSlashIcon } from "@heroicons/react/16/solid";
-import { LocaleContext } from "../../../providers/LocaleProvider";
+import { useContext } from 'react';
+import { ArrowPathIcon, SignalSlashIcon, SignalIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
+import { LocaleContext } from '../../../providers/LocaleProvider';
 
-interface StatusMessageComponentProps {
-	streamKey: string;
-	state: "Loading" | "Playing" | "Offline" | "Error"
-}
+export type PlaybackState = 'Loading' | 'Playing' | 'Offline' | 'Error' | 'Reconnecting' | 'Buffering' | 'Unsupported';
 
-export const StatusMessageComponent = (props: StatusMessageComponentProps) => {
-	const { locale } = useContext(LocaleContext)
-	const { streamKey, state } = props
-
-	if (state === "Playing") {
-		return
-	}
-
-	return <div className="absolute w-full h-full">
-		{state === "Error" && (
-			<div className="relative flex z-25 w-full h-full font-light leading-tight text-4xl text-center justify-center">
-				<div className='flex flex-col justify-center items-center'>
-					<VideoCameraSlashIcon className="w-32 h-32 fill-red-700" />
-					<div className='flex flex-col'>
-						<div>
-							{streamKey}
-						</div>
-						<div>
-							{locale.player.message_error}
-						</div>
-					</div>
-				</div>
-			</div>
-		)}
-		{state === "Offline" && (
-			<div className="relative flex z-25 w-full h-full font-light leading-tight text-4xl text-center justify-center">
-				<div className='flex flex-col justify-center items-center'>
-					<VideoCameraSlashIcon className="w-32 h-32" />
-					{streamKey} {locale.player.message_is_not_online}
-				</div>
-			</div>
-		)}
-		{state === "Loading" && (
-			<div className="relative flex z-25 w-full h-full font-light leading-tight text-4xl text-center justify-center">
-				<div className='flex flex-col justify-center items-center'>
-					<VideoCameraIcon className="w-32 h-32" />
-					<div className='flex flex-col'>
-						<div>
-							{streamKey}
-						</div>
-						<div>
-							{locale.player.message_loading_video}
-						</div>
-					</div>
-				</div>
-			</div>
-		)}
-	</div>
+export function StatusMessageComponent({ state, streamKey }: { state: PlaybackState; streamKey: string }) {
+  const { locale } = useContext(LocaleContext);
+  if (state === 'Playing') return null;
+  const labels = {
+    Offline: locale.player.stream_status_offline,
+    Error: locale.player.message_error,
+    Loading: locale.player.message_loading_video,
+    Reconnecting: locale.player.reconnecting,
+    Buffering: locale.player.buffering,
+    Unsupported: locale.player.unsupported,
+  };
+  const Icon = state === 'Offline' ? SignalSlashIcon : state === 'Error' || state === 'Unsupported' ? ExclamationTriangleIcon
+    : state === 'Loading' ? SignalIcon : ArrowPathIcon;
+  return (
+    <div role="status" className={`pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 px-4 ${state === 'Buffering' ? 'bg-black/40' : 'bg-surface'}`}>
+      <Icon className={`mb-1 size-7 text-accent @lg:mb-3 @lg:size-12 ${Icon === ArrowPathIcon ? 'motion-safe:animate-spin' : ''}`} />
+      <span className="max-w-full truncate text-base font-semibold @lg:text-2xl" title={streamKey}>{streamKey}</span>
+      <span className={`text-sm @lg:text-base ${state === 'Buffering' ? 'text-white/70' : 'text-muted'}`}>{labels[state]}</span>
+    </div>
+  );
 }

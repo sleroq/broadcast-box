@@ -5,7 +5,6 @@ import App from './App'
 import { BrowserRouter } from "react-router";
 import { CinemaModeProvider } from './providers/CinemaModeProvider';
 import { StatusProvider } from "./providers/StatusProvider";
-import { HeaderProvider } from './providers/HeaderProvider';
 import { LocaleProvider } from './providers/LocaleProvider';
 
 const rootElement = document.getElementById('root')
@@ -22,9 +21,7 @@ root.render(
 			<LocaleProvider>
 				<StatusProvider>
 					<CinemaModeProvider>
-						<HeaderProvider>
-							<App />
-						</HeaderProvider>
+						<App />
 					</CinemaModeProvider>
 				</StatusProvider>
 			</LocaleProvider>

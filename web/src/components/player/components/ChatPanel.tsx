@@ -10,7 +10,8 @@ import {
 import {
 	ChatBubbleLeftRightIcon,
 	HeartIcon,
-	PencilSquareIcon,
+	PencilIcon,
+	CheckIcon,
 	PaperAirplaneIcon,
 } from "@heroicons/react/24/outline";
 import {
@@ -19,9 +20,10 @@ import {
 	Message,
 	useChatSession,
 } from "../../../hooks/useChatSession";
+import { CinemaModeContext } from "../../../providers/CinemaModeProvider";
 import { LocaleContext } from "../../../providers/LocaleProvider";
 
-const noop = () => {};
+const encoder = new TextEncoder();
 
 type ChatVariant = "sidebar" | "compact-below" | "below";
 
@@ -30,9 +32,9 @@ interface ChatPanelProps {
 	variant: ChatVariant;
 	isOpen: boolean;
 	adapter?: ChatAdapter;
-	displayName?: string;
+	displayName: string;
 	onReaction?: () => void;
-	onChangeDisplayNameRequested?: () => void;
+	onDisplayNameChange(name: string): void;
 }
 
 const getNameColor = (displayName: string) => {
@@ -41,7 +43,7 @@ const getNameColor = (displayName: string) => {
 		hash = displayName.charCodeAt(i) + ((hash << 5) - hash);
 	}
 
-	return `hsl(${Math.abs(hash) % 360}, 70%, 60%)`;
+	return `light-dark(hsl(${Math.abs(hash) % 360} 70% 30%), hsl(${Math.abs(hash) % 360} 75% 75%))`;
 };
 
 const ChatMessage = memo(function ChatMessage(props: { message: Message }) {
@@ -52,7 +54,7 @@ const ChatMessage = memo(function ChatMessage(props: { message: Message }) {
 	});
 
 	return (
-		<div className="bg-gray-900/40 p-2">
+		<div className="py-1.5">
 			<div className="flex items-center gap-2 text-xs">
 				<span
 					className="max-w-56 truncate font-bold"
@@ -60,9 +62,9 @@ const ChatMessage = memo(function ChatMessage(props: { message: Message }) {
 				>
 					{message.displayName}
 				</span>
-				<span className="text-gray-400">{timestamp}</span>
+				<span className="text-muted tabular-nums">{timestamp}</span>
 			</div>
-			<p className="mt-1 break-words text-sm text-gray-100">{message.text}</p>
+			<p className="mt-0.5 wrap-anywhere text-sm">{message.text}</p>
 		</div>
 	);
 });
@@ -70,27 +72,59 @@ const ChatMessage = memo(function ChatMessage(props: { message: Message }) {
 interface ChatComposerProps {
 	status: ChatStatus;
 	isSending: boolean;
-	onNameRequested(): void;
+	displayName: string;
+	onDisplayNameChange(name: string): void;
 	onReaction?: () => void;
 	onSend(text: string): Promise<boolean>;
-	locale: {
-		placeholder_input: string;
-		button_reaction_title: string;
-		button_change_display_name_title: string;
-		button_send_title: string;
-	};
 }
 
 const ChatComposer = memo(function ChatComposer(props: ChatComposerProps) {
-	const { status, isSending, onNameRequested, onReaction, onSend, locale } = props;
+	const { status, isSending, displayName, onDisplayNameChange, onReaction, onSend } = props;
+	const { locale: { chat: locale } } = useContext(LocaleContext);
 	const [text, setText] = useState("");
+	const [draft, setDraft] = useState<string>();
+	const messageInput = useRef<HTMLInputElement>(null);
+	const nameInput = useRef<HTMLInputElement>(null);
+	const editing = draft !== undefined;
+	useEffect(() => {
+		if (!editing) return;
+		function dismissOutside(event: PointerEvent) {
+			if (event.target instanceof Node && !nameInput.current?.form?.contains(event.target)) {
+				setDraft(undefined);
+			}
+		}
+		document.addEventListener("pointerdown", dismissOutside, true);
+		return () => document.removeEventListener("pointerdown", dismissOutside, true);
+	}, [editing]);
+
+	const name = draft?.trim() ?? "";
+	// The chat protocol limits UTF-8 bytes, not JS characters.
+	const tooLong = encoder.encode(name).length > 80;
+	const messageLength = encoder.encode(text.trim()).length;
+	const editLabel = displayName ? locale.button_change_display_name_title : locale.choose_name;
+
+	function finishEditing() {
+		setDraft(undefined);
+		messageInput.current?.focus();
+	}
+
+	function saveName(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		if (!name || tooLong) return;
+		onDisplayNameChange(name);
+		finishEditing();
+	}
+
 	const canSend =
-		text.trim().length > 0 && !isSending && status === "connected";
+		messageLength > 0 && messageLength <= 2000 && !isSending && status === "connected";
 
 	const submit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 
-		if (!text.trim()) {
+		if (!canSend) return;
+		if (!displayName || editing) {
+			setDraft(draft ?? "");
+			nameInput.current?.focus();
 			return;
 		}
 
@@ -101,55 +135,79 @@ const ChatComposer = memo(function ChatComposer(props: ChatComposerProps) {
 	};
 
 	return (
-		<form
-			onSubmit={submit}
-			className="border-t border-gray-700 bg-gray-900/70 p-3"
-		>
-			<div className="flex items-center gap-2">
-				<button
-					type="button"
-					onClick={onReaction}
-					disabled={!onReaction}
-					className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-gray-700 bg-gray-800 text-rose-300 hover:bg-gray-700 disabled:cursor-not-allowed disabled:text-gray-600"
-					title={locale.button_reaction_title}
-				>
-					<HeartIcon className="h-5 w-5" />
+		<div className="chat-composer shrink-0 p-3 pt-0">
+			{!editing ? (
+				<button type="button" title={displayName || editLabel} aria-label={displayName ? editLabel + ': ' + displayName : editLabel}
+					className="mb-1 flex min-h-8 max-w-full items-center gap-1.5 rounded-lg px-2 text-xs text-muted hover:bg-input hover:text-foreground"
+					onClick={() => setDraft(displayName)}>
+					{displayName ? <>
+						<span className="shrink-0">{locale.as_user}</span>
+						<span className="truncate font-semibold" style={{ color: getNameColor(displayName) }}>{displayName}</span>
+					</> : <span className="font-medium text-accent">{locale.choose_name}</span>}
+					<PencilIcon className="size-3.5 shrink-0" />
 				</button>
-
-				<input
-					type="text"
-					value={text}
-					maxLength={2000}
-					onChange={(event) => setText(event.target.value)}
-					placeholder={locale.placeholder_input}
-					className="h-9 min-w-0 flex-1 rounded-md border border-gray-700 bg-gray-800 px-3 text-sm text-gray-100 placeholder:text-gray-400 focus:outline-hidden"
-				/>
-
-				<button
-					type="button"
-					onClick={onNameRequested}
-					className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-gray-700 bg-gray-800 text-gray-100 hover:bg-gray-700"
-					title={locale.button_change_display_name_title}
-				>
-					<PencilSquareIcon className="h-5 w-5" />
-				</button>
-
-				<button
-					type="submit"
-					disabled={!canSend}
-					className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-blue-600 text-white disabled:cursor-not-allowed disabled:bg-gray-700 disabled:text-gray-400"
-					title={locale.button_send_title}
-				>
-					<PaperAirplaneIcon className="h-5 w-5" />
-				</button>
-			</div>
-
-			{text.length > 1800 && (
-				<div className="mt-1 text-right text-xs text-gray-400">
-					{text.length}/2000
-				</div>
+			) : (
+				<form className="mb-2" onSubmit={saveName}
+					onBlur={event => {
+						if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setDraft(undefined);
+					}}
+					onKeyDown={event => {
+						if (event.key === 'Escape') finishEditing();
+					}}>
+					<div className="flex items-center gap-1 rounded-xl bg-input p-1">
+						<input ref={nameInput} autoFocus type="text" autoComplete="nickname" value={draft}
+							onChange={event => setDraft(event.target.value)}
+							aria-label={locale.display_name_title} aria-invalid={tooLong} placeholder={locale.display_name_placeholder}
+							className="h-10 min-w-0 flex-1 rounded-lg px-2 text-sm placeholder:text-muted" />
+						<button type="submit" disabled={!name || tooLong} title={locale.save_name} aria-label={locale.save_name}
+							className="grid size-10 place-items-center rounded-lg bg-brand text-on-brand enabled:hover:bg-brand-hover disabled:opacity-40"><CheckIcon className="size-5" /></button>
+					</div>
+					{tooLong && <p role="alert" className="mt-1 px-2 text-xs text-accent">{locale.name_too_long}</p>}
+				</form>
 			)}
-		</form>
+			<form onSubmit={submit}>
+				<div className="flex items-center rounded-xl bg-input p-1">
+					<button
+						type="button"
+						onClick={onReaction}
+						disabled={!onReaction}
+						className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg disabled:opacity-50 text-accent hover:bg-foreground/10"
+						aria-label={locale.button_reaction_title}
+						title={locale.button_reaction_title}
+					>
+						<HeartIcon className="h-5 w-5" />
+					</button>
+
+					<input
+						type="text"
+						ref={messageInput}
+						value={text}
+						aria-invalid={messageLength > 2000}
+						maxLength={2000}
+						onChange={(event) => setText(event.target.value)}
+						placeholder={locale.placeholder_input}
+						aria-label={locale.placeholder_input}
+						className="h-10 min-w-0 flex-1 rounded-lg px-1 text-sm placeholder:text-muted"
+					/>
+
+					<button
+						type="submit"
+						disabled={!canSend}
+						className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg disabled:opacity-50 bg-brand text-on-brand enabled:hover:bg-brand-hover disabled:bg-transparent disabled:text-muted"
+						aria-label={locale.button_send_title}
+						title={locale.button_send_title}
+					>
+						<PaperAirplaneIcon className="h-5 w-5" />
+					</button>
+				</div>
+
+				{messageLength > 1800 && (
+					<div className="mt-1 text-right text-xs text-muted tabular-nums">
+						{messageLength}/2000
+					</div>
+				)}
+			</form>
+		</div>
 	);
 });
 
@@ -159,7 +217,7 @@ const statusColorClass = (status: ChatStatus) => {
 	}
 
 	if (status === "connecting") {
-		return "animate-pulse bg-yellow-400";
+		return "motion-safe:animate-pulse bg-yellow-400";
 	}
 
 	return "bg-red-500";
@@ -181,8 +239,9 @@ const getLocalizedStatus = (status: ChatStatus, locale: { status_connecting: str
 };
 
 const ChatPanel = (props: ChatPanelProps) => {
-	const { streamKey, variant, isOpen, adapter, displayName, onReaction, onChangeDisplayNameRequested } = props;
+	const { streamKey, variant, isOpen, adapter, displayName, onReaction, onDisplayNameChange } = props;
 	const { locale } = useContext(LocaleContext);
+	const { cinemaMode } = useContext(CinemaModeContext);
 	const { messages, status, error, sendMessage } = useChatSession(
 		streamKey,
 		adapter,
@@ -230,16 +289,11 @@ const ChatPanel = (props: ChatPanelProps) => {
 
 	const onSend = useCallback(
 		async (text: string) => {
-			if (!displayName?.trim()) {
-				onChangeDisplayNameRequested?.();
-				return false;
-			}
-
 			setIsSending(true);
 			setSendError(null);
 
 			try {
-				await sendMessage(text.trim(), displayName!.trim(), locale.chat.error_not_connected);
+				await sendMessage(text.trim(), displayName, locale.chat.error_not_connected);
 				return true;
 			} catch (nextError) {
 				const message =
@@ -252,33 +306,23 @@ const ChatPanel = (props: ChatPanelProps) => {
 				setIsSending(false);
 			}
 		},
-		[displayName, sendMessage, onChangeDisplayNameRequested, locale.chat.error_failed_to_send, locale.chat.error_not_connected],
+		[displayName, sendMessage, locale.chat.error_failed_to_send, locale.chat.error_not_connected],
 	);
 
-	const base =
-		"flex flex-col overflow-hidden rounded-md border border-gray-700 bg-slate-900 text-gray-100 transition-[height,max-height,width,opacity,transform,border-color] duration-200 ease-out";
-	const belowHeightClass = variant === "compact-below" ? "h-80" : "h-96";
-	const panelClassName = variant === "sidebar"
-		? `${base} min-h-0 shrink-0 ${
-			isOpen
-				? "absolute top-0 right-0 h-full w-80 opacity-100"
-				: "absolute top-0 right-0 h-full w-0 max-h-none translate-x-2 translate-y-0 opacity-0 pointer-events-none border-transparent"
-		}`
-		: `${base} ${isOpen ? `${belowHeightClass} translate-y-0 opacity-100` : "h-0 translate-y-1 border-transparent opacity-0 pointer-events-none"}`;
+	const height = variant === 'compact-below' ? 'h-80' : 'h-96';
+	const size = variant === 'sidebar' ? 'w-80' : height;
 
 	return (
-		<div
-			className={panelClassName}
-		>
-			<div className="flex items-center justify-between border-b border-gray-700 bg-gray-900/70 px-3 py-2">
+		<div className={`${isOpen ? 'flex' : 'hidden'} ${size} min-h-0 flex-col shrink-0 overflow-hidden bg-surface text-foreground ${cinemaMode ? '' : 'rounded-2xl'}`}>
+			<div className="flex items-center justify-between px-4 py-4">
 				<div className="flex items-center gap-2 text-sm font-semibold">
-					<ChatBubbleLeftRightIcon className="h-4 w-4" />
+					<ChatBubbleLeftRightIcon className="size-5 text-accent" />
 					<span>{locale.chat.title}</span>
 				</div>
 
-				<div className="flex items-center gap-2 text-xs text-gray-300">
+				<div className="flex items-center gap-2 text-xs text-muted">
 					<span
-						className={`inline-flex h-2.5 w-2.5 rounded-full ${statusColorClass(status)}`}
+						className={`inline-flex size-2 rounded-full ${statusColorClass(status)}`}
 					/>
 					<span className="capitalize">{getLocalizedStatus(status, locale.chat)}</span>
 				</div>
@@ -287,22 +331,14 @@ const ChatPanel = (props: ChatPanelProps) => {
 			<div
 				ref={messageListRef}
 				onScroll={onMessageListScroll}
-				style={{ colorScheme: "dark" }}
-				className="min-h-0 flex-1 overflow-y-auto px-3 py-2"
+				role="log" aria-label={locale.chat.title}
+				className="min-h-0 flex-1 overflow-y-auto px-4 py-2"
 			>
-				{error && (
-					<div className="mb-2 rounded-md border border-red-400 bg-red-950/40 px-2 py-1 text-xs text-red-200">
-						{error}
-					</div>
+				{(error || sendError) && (
+					<div role="alert" className="mb-2 rounded-lg bg-red-500/10 p-2 text-sm">{error || sendError}</div>
 				)}
-				{sendError && (
-					<div className="mb-2 rounded-md border border-red-400 bg-red-950/40 px-2 py-1 text-xs text-red-200">
-						{sendError}
-					</div>
-				)}
-
 				{!error && messages.length === 0 && status === "connected" && (
-					<div className="text-xs text-gray-400">{locale.chat.no_messages_yet}</div>
+					<div className="grid h-full place-items-center text-center text-sm text-muted">{locale.chat.no_messages_yet}</div>
 				)}
 
 				<div className="space-y-0">
@@ -315,10 +351,10 @@ const ChatPanel = (props: ChatPanelProps) => {
 			<ChatComposer
 				status={status}
 				isSending={isSending}
-				onNameRequested={onChangeDisplayNameRequested ?? noop}
+				displayName={displayName}
+				onDisplayNameChange={onDisplayNameChange}
 				onReaction={onReaction}
 				onSend={onSend}
-				locale={locale.chat}
 			/>
 		</div>
 	);

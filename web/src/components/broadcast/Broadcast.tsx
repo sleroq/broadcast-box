@@ -271,12 +271,13 @@ function BrowserBroadcaster() {
 	}, [hasSignal]);
 
 	return (
-		<div className='flex flex-col container mx-auto gap-2'>
+		<div className='flex flex-col max-w-4xl px-4 py-8 mx-auto gap-4'>
+			<h1 className="text-3xl font-semibold tracking-tight">{locale.frontpage.publish_title}</h1>
 			{mediaAccessError != null && <PlayerHeader headerType={"Error"}>{getMediaErrorMessage(locale, mediaAccessError)}</PlayerHeader>}
 			{peerConnectionDisconnected && <PlayerHeader headerType={"Error"}>{locale.player_header.connection_disconnected}</PlayerHeader>}
 			{connectFailed && <PlayerHeader headerType={"Error"}>{locale.player_header.connection_failed}</PlayerHeader>}
 			{hasPacketLoss && <PlayerHeader headerType={"Warning"}>{locale.player_header.connection_has_packetloss}</PlayerHeader>}
-			{publishSuccess && <PlayerHeader headerType={"Success"}>{locale.player_header.connection_established} <a href={window.location.href.replace('publish/', '')} target="_blank" rel="noreferrer" className="hover:underline">{window.location.href.replace('publish/', '')}</a></PlayerHeader>}
+			{publishSuccess && <PlayerHeader headerType={"Success"}>{locale.player_header.connection_established} <a href={window.location.href.replace('publish/', '')} target="_blank" rel="noreferrer" className="underline">{window.location.href.replace('publish/', '')}</a></PlayerHeader>}
 
 			{/* Browser video feed */}
 			{profileStateIsActive ? (
@@ -290,7 +291,32 @@ function BrowserBroadcaster() {
 					muted
 					controls
 					playsInline
-					className='w-full h-full aspect-video'
+					className='w-full aspect-video max-h-[55dvh] rounded-2xl bg-black'
+				/>
+			)}
+
+			{/* Buttons */}
+			{!profileStateIsActive && (
+				<div className="grid gap-3 sm:grid-cols-2">
+					<Button
+						stretch
+						title={locale.player_header.publish_screen}
+						onClick={() => requestMedia("Screen")}
+					/>
+					<Button
+						stretch
+						title={locale.player_header.publish_webcam}
+						onClick={() => requestMedia("Webcam")}
+					/>
+				</div>
+			)}
+
+			{/* Conclude browser stream */}
+			{publishSuccess && (
+				<Button
+					color="Deny"
+					title={locale.player_header.button_end_stream}
+					onClick={endStream}
 				/>
 			)}
 
@@ -301,28 +327,6 @@ function BrowserBroadcaster() {
 			}
 			} />
 
-			{/* Buttons */}
-			{!profileStateIsActive && (
-				<div className="flex flex-row gap-2">
-					<Button
-						color='Accept'
-						title={locale.player_header.publish_screen}
-						onClick={() => requestMedia("Screen")}
-					/>
-					<Button
-						title={locale.player_header.publish_webcam}
-						onClick={() => requestMedia("Webcam")}
-					/>
-				</div>
-			)}
-
-			{/* Conclude browser stream */}
-			{publishSuccess && (
-				<Button
-					title={locale.player_header.button_end_stream}
-					onClick={endStream}
-				/>
-			)}
 		</div>
 	)
 }
