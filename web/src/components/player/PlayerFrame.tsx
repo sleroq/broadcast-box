@@ -6,6 +6,7 @@ import {
 } from '@heroicons/react/20/solid';
 import { CinemaModeContext } from '../../providers/CinemaModeProvider';
 import { LocaleContext } from '../../providers/LocaleProvider';
+import { keepScreenAwake } from './functions/keepScreenAwake';
 import type { PlayerProps } from './Player';
 import type { usePeerSession } from './usePeerSession';
 import { StatusMessageComponent, type PlaybackState } from './components/StatusMessageComponent';
@@ -48,6 +49,10 @@ export default function PlayerFrame(props: FrameProps) {
   const overlay = cinemaMode || fullscreen;
   const hidden = idle && live && !paused && !blocked;
   const cinemaLabel = cinemaMode ? locale.player_page.cinema_mode_disable : locale.player_page.cinema_mode_enable;
+
+  useEffect(() => {
+    if (overVideo && !paused) return keepScreenAwake();
+  }, [overVideo, paused]);
 
   useEffect(() => {
     onLayoutChange?.(streamKey, { aspectRatio, controlsHeight: cinemaMode ? 0 : 48 });
