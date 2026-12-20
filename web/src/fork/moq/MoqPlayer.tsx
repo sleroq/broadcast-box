@@ -6,6 +6,7 @@ import { Cog6ToothIcon, SignalIcon } from '@heroicons/react/20/solid';
 import { LocaleContext } from '../../providers/LocaleProvider';
 import type { PlayerProps } from '../../components/player/Player';
 import PlayerFrame from '../../components/player/PlayerFrame';
+import CurrentViewersComponent from '../../components/player/components/CurrentViewersComponent';
 import type { PlaybackState } from '../../components/player/components/StatusMessageComponent';
 import { usePeerSession } from '../../components/player/usePeerSession';
 import { useSound } from '../../components/player/useSound';
@@ -208,6 +209,7 @@ export default function MoqPlayer(props: PlayerProps & { onWebrtcLiveChange(live
           <span className="hidden @[660px]:inline">{t.go_live}</span>
         </button>
         <span className="flex-1" />
+        {isOnline && <CurrentViewersComponent currentViewersCount={status.viewers} />}
         {display && isOnline && <span className="mr-2 hidden text-sm opacity-75 @3xl:inline">{display.width} × {display.height}</span>}
         <DelayControl delay={delay} auto={profile === 'auto'} onChange={selectDelay} />
         <button type="button" className="player-button" title={t.settings} aria-label={t.settings} aria-haspopup="dialog" onClick={event => settingsRef.current?.toggle(event.currentTarget)}>
