@@ -8,7 +8,12 @@ import (
 )
 
 func TestChat(t *testing.T) {
-	m := NewManager()
+	t.Setenv("REDIS_URL", "")
+	m, err := NewManager()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(m.Stop)
 	streamKey := "test-stream"
 
 	// Test Connect

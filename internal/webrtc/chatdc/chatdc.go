@@ -46,6 +46,24 @@ type outboundMessage struct {
 	Events        []chat.Event `json:"events,omitempty"`
 }
 
+// A retained room can exceed the WebRTC message limit. Allow for JSON
+// escaping (up to six bytes per byte) and the fixed event fields.
+func sendHistory(events []chat.Event, send func(outboundMessage) bool) bool {
+	const budget = 60 * 1024
+	start, size := 0, 0
+	for i, ev := range events {
+		maxBytes := 256 + 6*(len(ev.Message.Text)+len(ev.Message.DisplayName))
+		if size+maxBytes > budget {
+			if !send(outboundMessage{Type: outboundTypeHistory, Events: events[start:i]}) {
+				return false
+			}
+			start, size = i, 0
+		}
+		size += maxBytes
+	}
+	return start == len(events) || send(outboundMessage{Type: outboundTypeHistory, Events: events[start:]})
+}
+
 func (h *Handler) Bind(streamKey string, peerID string, dataChannel *webrtc.DataChannel) {
 	if dataChannel.Label() != DataChannelLabel {
 		return
@@ -104,11 +122,9 @@ func (h *Handler) Bind(streamKey string, peerID string, dataChannel *webrtc.Data
 			return
 		}
 
-		if len(history) > 0 {
-			if !send(outboundMessage{Type: outboundTypeHistory, Events: history}) {
-				runCloseSubscription()
-				return
-			}
+		if !sendHistory(history, send) {
+			runCloseSubscription()
+			return
 		}
 
 		go func() {

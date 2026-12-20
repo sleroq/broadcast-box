@@ -32,7 +32,12 @@ func main() {
 
 	slog.Info("Booting up Broadcast Box")
 
-	chatManager := chat.NewManager()
+	chatManager, err := chat.NewManager()
+	if err != nil {
+		slog.Error("Cannot initialize chat history", "err", err)
+		os.Exit(1)
+	}
+	defer chatManager.Stop()
 	webrtc.Setup(chatManager)
 
 	if shouldNetworkTest := os.Getenv(environment.NetworkTestOnStart); strings.EqualFold(shouldNetworkTest, "true") {

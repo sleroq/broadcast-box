@@ -1,7 +1,10 @@
 package chat
 
 import (
+	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -15,8 +18,7 @@ type subscriber struct {
 type room struct {
 	mu           sync.Mutex
 	subscribers  map[string]*subscriber
-	history      []Event
-	nextEventID  uint64
+	history      history
 	lastActivity time.Time
 }
 
@@ -24,7 +26,34 @@ type InMemoryStore struct {
 	mu         sync.RWMutex
 	rooms      map[string]*room
 	sessions   map[string]*Session
-	maxHistory int
+	newHistory func(string) history
+}
+
+// The room lock serializes history reads and writes with live delivery.
+type history interface {
+	events() ([]Event, error)
+	appendEvent(Event) (Event, error)
+}
+
+type memoryHistory struct {
+	limit    int
+	messages []Event
+}
+
+func (h *memoryHistory) events() ([]Event, error) {
+	return slices.Clone(h.messages), nil
+}
+
+func (h *memoryHistory) appendEvent(event Event) (Event, error) {
+	event.ID = 1
+	if n := len(h.messages); n > 0 {
+		event.ID = h.messages[n-1].ID + 1
+	}
+	if len(h.messages) == h.limit {
+		h.messages = h.messages[1:]
+	}
+	h.messages = append(h.messages, event)
+	return event, nil
 }
 
 func NewInMemoryStore(maxHistory int) *InMemoryStore {
@@ -35,7 +64,7 @@ func NewInMemoryStore(maxHistory int) *InMemoryStore {
 	return &InMemoryStore{
 		rooms:      make(map[string]*room),
 		sessions:   make(map[string]*Session),
-		maxHistory: maxHistory,
+		newHistory: func(string) history { return &memoryHistory{limit: maxHistory} },
 	}
 }
 
@@ -126,8 +155,7 @@ func (s *InMemoryStore) Send(sessionID string, text string, displayName string, 
 		return fmt.Errorf("room not found")
 	}
 
-	s.sendToRoom(r, text, displayName, now)
-	return nil
+	return r.send(text, displayName, now)
 }
 
 func (s *InMemoryStore) SendToStream(streamKey string, text string, displayName string, now time.Time) error {
@@ -135,8 +163,7 @@ func (s *InMemoryStore) SendToStream(streamKey string, text string, displayName 
 	r := s.getOrCreateRoomLocked(streamKey, now)
 	s.mu.Unlock()
 
-	s.sendToRoom(r, text, displayName, now)
-	return nil
+	return r.send(text, displayName, now)
 }
 
 func (s *InMemoryStore) Cleanup(now time.Time, ttl time.Duration) {
@@ -162,29 +189,18 @@ func (s *InMemoryStore) subscribeToRoom(r *room, lastEventID uint64, now time.Ti
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	history, err := r.history.events()
+	if err != nil {
+		slog.Error("Read chat history", "err", err)
+		return nil, nil, nil, errors.New("chat history unavailable")
+	}
+	for len(history) > 0 && history[0].ID <= lastEventID {
+		history = history[1:]
+	}
 	r.lastActivity = now
 	subID := uuid.New().String()
 	ch := make(chan Event, 100)
 	r.subscribers[subID] = &subscriber{ch: ch}
-
-	var history []Event
-	if lastEventID > 0 {
-		count := 0
-		for _, ev := range r.history {
-			if ev.ID > lastEventID {
-				count++
-			}
-		}
-		history = make([]Event, 0, count)
-		for _, ev := range r.history {
-			if ev.ID > lastEventID {
-				history = append(history, ev)
-			}
-		}
-	} else {
-		history = make([]Event, len(r.history))
-		copy(history, r.history)
-	}
 
 	cleanup := func() {
 		r.mu.Lock()
@@ -202,13 +218,12 @@ func (s *InMemoryStore) subscribeToRoom(r *room, lastEventID uint64, now time.Ti
 	return ch, cleanup, history, nil
 }
 
-func (s *InMemoryStore) sendToRoom(r *room, text string, displayName string, now time.Time) {
+func (r *room) send(text string, displayName string, now time.Time) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	r.lastActivity = now
 	event := Event{
-		ID:   r.nextEventID,
 		Type: EventTypeMessage,
 		Message: Message{
 			ID:          uuid.New().String(),
@@ -217,12 +232,10 @@ func (s *InMemoryStore) sendToRoom(r *room, text string, displayName string, now
 			DisplayName: displayName,
 		},
 	}
-	r.nextEventID++
-
-	if len(r.history) >= s.maxHistory {
-		r.history = append(r.history[1:], event)
-	} else {
-		r.history = append(r.history, event)
+	event, err := r.history.appendEvent(event)
+	if err != nil {
+		slog.Error("Save chat message", "err", err)
+		return errors.New("chat history unavailable")
 	}
 
 	for _, sub := range r.subscribers {
@@ -231,19 +244,18 @@ func (s *InMemoryStore) sendToRoom(r *room, text string, displayName string, now
 		default:
 		}
 	}
+	return nil
 }
 
 func (s *InMemoryStore) getOrCreateRoomLocked(streamKey string, now time.Time) *room {
 	r, ok := s.rooms[streamKey]
 	if ok {
-		r.lastActivity = now
 		return r
 	}
 
 	r = &room{
 		subscribers:  make(map[string]*subscriber),
-		history:      make([]Event, 0, s.maxHistory),
-		nextEventID:  1,
+		history:      s.newHistory(streamKey),
 		lastActivity: now,
 	}
 	s.rooms[streamKey] = r

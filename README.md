@@ -356,8 +356,8 @@ These values are parsed by the Go backend and applied to WHIP/WHEP `PeerConnecti
 
 | Variable                | Description                                                    |
 | ----------------------- | -------------------------------------------------------------- |
-| `CHAT_MAX_HISTORY`      | Maximum number of chat messages retained per stream in memory. |
-| `CHAT_DEFAULT_TTL`      | How long idle chat sessions stay alive before they expire.     |
+| `CHAT_MAX_HISTORY`      | Messages per stream in memory or Redis (`REDIS_URL`).         |
+| `CHAT_DEFAULT_TTL`      | Expiry for idle sessions and chat history (default 72h).     |
 | `CHAT_CLEANUP_INTERVAL` | How often expired chat sessions are cleaned up.                |
 
 Broadcast Box attaches a WebRTC data channel (`bb-chat-v1`) to WHIP/WHEP peer connections for simple per-stream

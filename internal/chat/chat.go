@@ -51,33 +51,39 @@ type Manager struct {
 	defaultTTL      time.Duration
 	cleanupInterval time.Duration
 	stop            chan struct{}
+	closeHistory    func() error
 }
 
-func NewManager() *Manager {
-	maxHistory := DefaultMaxHistory
-	if val := os.Getenv(environment.ChatMaxHistory); val != "" {
-		if i, err := strconv.Atoi(val); err == nil {
-			maxHistory = i
-		}
+func durationSetting(name string, fallback time.Duration) time.Duration {
+	if d, err := time.ParseDuration(os.Getenv(name)); err == nil && d > 0 {
+		return d
 	}
+	return fallback
+}
 
-	defaultTTL := DefaultTTL
-	if val := os.Getenv(environment.ChatDefaultTTL); val != "" {
-		if d, err := time.ParseDuration(val); err == nil {
-			defaultTTL = d
-		}
+func NewManager() (*Manager, error) {
+	maxHistory, err := strconv.Atoi(os.Getenv(environment.ChatMaxHistory))
+	if err != nil || maxHistory <= 0 {
+		maxHistory = DefaultMaxHistory
 	}
+	defaultTTL := durationSetting(environment.ChatDefaultTTL, DefaultTTL)
+	cleanupInterval := durationSetting(environment.ChatCleanupInterval, DefaultCleanupInterval)
 
-	cleanupInterval := DefaultCleanupInterval
-	if val := os.Getenv(environment.ChatCleanupInterval); val != "" {
-		if d, err := time.ParseDuration(val); err == nil && d > 0 {
-			cleanupInterval = d
+	store := NewInMemoryStore(maxHistory)
+	var closeHistory func() error
+	if url := os.Getenv(environment.RedisURL); url != "" {
+		client, err := openRedis(url)
+		if err != nil {
+			return nil, err
 		}
+		store.newHistory = func(streamKey string) history {
+			return &redisHistory{client: client, key: "chat:history:" + streamKey, limit: int64(maxHistory), ttl: defaultTTL}
+		}
+		closeHistory = client.Close
 	}
-
-	m := NewManagerWithStore(NewInMemoryStore(maxHistory), defaultTTL, cleanupInterval)
-
-	return m
+	m := NewManagerWithStore(store, defaultTTL, cleanupInterval)
+	m.closeHistory = closeHistory
+	return m, nil
 }
 
 func NewManagerWithStore(store Store, defaultTTL time.Duration, cleanupInterval time.Duration) *Manager {
@@ -134,6 +140,9 @@ func (m *Manager) cleanupLoop() {
 
 func (m *Manager) Stop() {
 	close(m.stop)
+	if m.closeHistory != nil {
+		_ = m.closeHistory()
+	}
 }
 
 func (m *Manager) cleanup() {

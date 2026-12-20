@@ -26,6 +26,7 @@ const (
 	FrontendAdminToken = "FRONTEND_ADMIN_TOKEN"
 
 	// CHAT
+	RedisURL            = "REDIS_URL"
 	ChatMaxHistory      = "CHAT_MAX_HISTORY"
 	ChatDefaultTTL      = "CHAT_DEFAULT_TTL"
 	ChatCleanupInterval = "CHAT_CLEANUP_INTERVAL"
