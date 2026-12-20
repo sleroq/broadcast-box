@@ -5,7 +5,7 @@
   "type": "module",
   "dependencies": {
     "@heroicons/react": "^2.2.0",
-    "@moq/watch": "0.6.1",
+    "@moq/watch": "0.6.6",
     "@web3-storage/parse-link-header": "^3.1.0",
     "dotenv": "^17.4.2",
     "react": "^19.3.1",

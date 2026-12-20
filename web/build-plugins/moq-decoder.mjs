@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-// @moq/watch 0.6.1 has no decoder factory or terminal-error signal. Patch its
+// @moq/watch 0.6.6 has no decoder factory or terminal-error signal. Patch its
 // decoder module only, without changing WebCodecs for the rest of the page.
 export function moqDecoder() {
   const helper = fileURLToPath(new URL('../src/fork/moq/videoDecoder.ts', import.meta.url));
@@ -10,7 +10,7 @@ export function moqDecoder() {
     ['timestamp = new a(void 0);\n\tframe = new a(void 0);', 'timestamp = new a(void 0);\n\terror = new a(void 0);\n\tframe = new a(void 0);'],
     ['display: new a(void 0),\n\t\tstalled: new a(!1),', 'display: new a(void 0),\n\t\tdecodeError: new a(void 0),\n\t\tstalled: new a(!1),'],
     ['if (!t) {\n\t\t\tthis.#e.buffered.set([]);', 'if (!t) {\n\t\t\tthis.#e.decodeError.set(void 0);\n\t\t\tthis.#e.buffered.set([]);'],
-    ['e.proxy(this.#e.timestamp, t.timestamp),', 'e.proxy(this.#e.decodeError, t.error), e.proxy(this.#e.timestamp, t.timestamp),'],
+    ['e.proxy(this.#e.buffered, t.buffered);', 'e.proxy(this.#e.decodeError, t.error), e.proxy(this.#e.buffered, t.buffered);'],
   ];
   return {
     name: 'broadcast-box-moq-decoder',

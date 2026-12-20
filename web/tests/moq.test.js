@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
+import { runnerImport } from 'vite';
 import { normalizeStreamKey } from '../src/fork/moq/config.ts';
 import { readPreference, savePreference } from '../src/fork/moq/preference.ts';
 import { playerHeight } from '../src/fork/moq/layout.ts';
@@ -45,6 +46,18 @@ test('custom latency remains fixed and bounded while named profiles retain defau
   const custom = new Adaptation('custom', 900);
   custom.sample(0, true, true);
   assert.equal(custom.sample(10000, true, true), 900);
+});
+
+test('fixed MoQ delay sets the total buffer even when a track advertises high jitter', async t => {
+  const { module: { Sync, Signals } } = await runnerImport('@moq/watch', {
+    root: import.meta.dirname,
+    resolve: { noExternal: true },
+  });
+  const sync = new Sync({ delay: new Adaptation('custom', 100).delay });
+  t.after(() => sync.close());
+  sync.register(new Signals.Signal(1610));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(sync.out.delay.peek(), 100);
 });
 
 test('player height preserves WebRTC geometry and includes MoQ controls', () => {
